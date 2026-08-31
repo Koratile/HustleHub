@@ -1,12 +1,26 @@
-const bcrypt = require('bcrypt');
-const jwt = require('jsonwebtoken');
+const { randomUUID } = require('node:crypto');
 const { users } = require('../models/userModel');
-const jwtConfig = require('../config/jwtConfig');
+const { hashPassword, verifyPassword } = require('../utils/password');
+const { generateToken } = require('../utils/token');
 
 exports.register = async (req, res) => {
-  const { username, password } = req.body;
-  const hashedPassword = await bcrypt.hash(password, 10);
-  users.push({ username, password: hashedPassword });
+  const { username, password, role = 'client' } = req.body;
+
+  if (users.some((user) => user.username.toLowerCase() === username.toLowerCase())) {
+    return res.status(409).json({ message: 'Username already exists' });
+  }
+
+  if (!['client', 'freelancer'].includes(role)) {
+    return res.status(422).json({ message: 'Role must be client or freelancer' });
+  }
+
+  const hashedPassword = await hashPassword(password);
+  users.push({
+    id: randomUUID(),
+    username,
+    password: hashedPassword,
+    role,
+  });
   res.status(201).json({ message: "User registered successfully" });
 };
 
@@ -15,10 +29,10 @@ exports.login = async (req, res) => {
   const user = users.find(u => u.username === username);
   if (!user) return res.status(401).json({ message: "Invalid credentials" });
 
-  const match = await bcrypt.compare(password, user.password);
+  const match = await verifyPassword(password, user.password);
   if (!match) return res.status(401).json({ message: "Invalid credentials" });
 
-  const token = jwt.sign({ username }, jwtConfig.secret, { expiresIn: jwtConfig.expiresIn });
+  const token = generateToken(user);
   res.json({ token });
 };
 
