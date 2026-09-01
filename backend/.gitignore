@@ -1,0 +1,22 @@
+# SSL certificates
+config/ssl/*.pem
+config/ssl/*.key
+*.pem
+*.key
+*.crt
+*.csr
+
+# Logs
+logs/
+*.log
+
+# Uploads
+uploads/
+
+# Environment
+.env
+.env.local
+
+# Node
+node_modules/
+package-lock.json
