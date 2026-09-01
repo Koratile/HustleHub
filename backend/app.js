@@ -7,7 +7,7 @@ const morgan = require('morgan');
 const path = require('path');
 const authRoutes = require('./routes/authRoutes');
 const { errorHandler } = require('./middleware/errorHandler');
-const { limiter } = require('./middleware/rateLimiter');
+const { limiter, authLimiter } = require('./middleware/rateLimiter');
 const { requestLogger } = require('./middleware/logger');
 
 const app = express();
@@ -51,6 +51,11 @@ app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
 
 app.use('/api', limiter);
+
+// Apply the stricter brute-force limit only to login attempts. This is
+// mounted before authRoutes so rejected attempts are counted even when the
+// supplied credentials are invalid.
+app.use('/api/v1/auth/login', authLimiter);
 
 
 app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
