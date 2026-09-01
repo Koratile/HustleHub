@@ -1,10 +1,8 @@
+require('dotenv').config();
+
 const fs = require('fs');
 const https = require('https');
 const app = require('./app');
-const dotenv = require('dotenv');
-
-// Load environment variables
-dotenv.config();
 
 const PORT = process.env.PORT || 3000;
 const NODE_ENV = process.env.NODE_ENV || 'development';
