@@ -5,7 +5,9 @@
 const errorHandler = (err, req, res, next) => {
   // Log the full error for debugging (but don't expose to client)
   console.error('ERROR:', err.stack);
+  
   // Determine status code
+  const statusCode = err.status || 500;
   
   // Send a safe error response to the client
   res.status(statusCode).json({
