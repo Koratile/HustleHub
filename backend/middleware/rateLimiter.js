@@ -12,6 +12,7 @@ const limiter = rateLimit({
     success: false,
     message: 'Too many requests from this IP, please try again later.',
   },
+});
 
 /**
  * Stricter rate limiter for authentication endpoints to prevent brute force.
