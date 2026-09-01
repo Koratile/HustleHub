@@ -6,9 +6,11 @@ const readline = require('readline');
 const rl = readline.createInterface({
   input: process.stdin,
   output: process.stdout,
+});
 
 console.log('Generating SSL Certificate for HustleHub+ Backend');
 console.log('===================================================');
+
 // Create SSL directory if it doesn't exist
 const sslDir = path.join(__dirname, 'config', 'ssl');
 if (!fs.existsSync(sslDir)) {
