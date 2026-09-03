@@ -1,6 +1,6 @@
 # HustleHub+
 
-A secure backend API for a freelance marketplace, developed for Part 1 of the INSY7314 / APDS7311 Portfolio of Evidence.
+A secure backend API for a freelance marketplace, developed for Part 1 of the INSY7314 Portfolio of Evidence.
 
 Part 1 focuses on the backend security foundations of the system, including user registration, login, JWT authentication, input validation, error handling and HTTPS. The frontend, database and additional marketplace functionality will be developed in later parts.
 
