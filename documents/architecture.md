@@ -44,7 +44,7 @@ graph TB
         end
 
         subgraph "Data Layer"
-            InMemory[(In-Memory Data Store<br/>Kamo's users array)]
+             InMemory[(In-Memory Data Store<br/>users array)]
             futureDB[(Future: MongoDB<br/>Part 2)]
         end
 
