@@ -97,3 +97,4 @@ graph TB
     class InMemory,futureDB data
     class Controllers,Services,AuthController,UserService business
     class RoleCheck,futureDB future
+```
