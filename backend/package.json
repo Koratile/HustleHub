@@ -9,14 +9,16 @@
     "generate-cert": "node generate-cert.js",
     "test": "jest --coverage",
     "test:watch": "jest --watch",
-    "lint": "eslint src/**/*.js",
-    "lint:fix": "eslint src/**/*.js --fix",
-    "format": "prettier --write src/**/*.js",
+    "lint": "eslint ./*.js ./middleware/*.js ./controllers/*.js ./routes/*.js ./utils/*.js ./config/*.js",
+    "lint:fix": "eslint ./*.js ./middleware/*.js ./controllers/*.js ./routes/*.js ./utils/*.js ./config/*.js --fix",
+    "format": "prettier --write ./*.js ./middleware/*.js ./controllers/*.js ./routes/*.js ./utils/*.js ./config/*.js",
     "security": "npm audit",
     "security:fix": "npm audit fix",
     "clean": "rm -rf node_modules package-lock.json",
-    "docker:build": "docker build -t hustlehub-backend .",
-    "docker:run": "docker run -p 5000:5000 --env-file .env hustlehub-backend"
+    "docker:build": "docker build -f devops/Dockerfile -t hustlehub-backend .",
+    "docker:run": "docker run -p 5000:5000 --env-file .env hustlehub-backend",
+    "docker:compose": "docker-compose -f devops/docker-compose.yml up",
+    "docker:compose:down": "docker-compose -f devops/docker-compose.yml down"
   },
   "keywords": [
     "express",
@@ -30,7 +32,7 @@
   "author": "HustleHub+ Team",
   "license": "ISC",
   "dependencies": {
-    "bcrypt": "^6.0.0",
+    "bcrypt": "^5.1.1",
     "cors": "^2.8.5",
     "dotenv": "^16.4.5",
     "express": "^4.19.2",

@@ -14,6 +14,7 @@ const app = express();
 const NODE_ENV = process.env.NODE_ENV || 'development';
 
 // SECURITY MIDDLEWARE
+//sets secure HTTP headers
 app.use(helmet({
   contentSecurityPolicy: {
     directives: {
@@ -31,25 +32,40 @@ app.use(helmet({
 }));
 
 // CORS Configuration
+// credentials: true requires a specific origin 
+const allowedOrigins = process.env.CORS_ORIGIN 
+  ? process.env.CORS_ORIGIN.split(',') 
+  : ['http://localhost:3000', 'http://localhost:3001', 'https://localhost:3000', 'https://localhost:3001'];
+
 const corsOptions = {
-  origin: process.env.CORS_ORIGIN ? process.env.CORS_ORIGIN.split(',') : '*',
+  origin: function (origin, callback) {
+    // Allow requests with no origin (like mobile apps or curl)
+    if (!origin) return callback(null, true);
+    
+    if (allowedOrigins.indexOf(origin) !== -1) {
+      callback(null, true);
+    } else {
+      callback(new Error('Not allowed by CORS'));
+    }
+  },
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With'],
-  credentials: true,
+  credentials: true, // Allow cookies/auth headers
   optionsSuccessStatus: 200,
 };
+
 app.use(cors(corsOptions));
 
-
+//Logging: Morgan for HTTP request 
 app.use(morgan(NODE_ENV === 'production' ? 'combined' : 'dev'));
 // Custom request logger for audit trails
 app.use(requestLogger);
 
-
+//Body parsing
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
-
+// RATE LIMITING
 app.use('/api', limiter);
 
 // Apply the stricter brute-force limit only to login attempts. This is
@@ -57,13 +73,13 @@ app.use('/api', limiter);
 // supplied credentials are invalid.
 app.use('/api/v1/auth/login', authLimiter);
 
-
+// STATIC FILES
 app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 
-
+// Api Routes
 app.use('/api/v1/auth', authRoutes);
 
-
+// Health check
 app.get('/api/health', (req, res) => {
   res.status(200).json({
     status: 'OK',
