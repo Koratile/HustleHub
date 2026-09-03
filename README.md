@@ -470,7 +470,7 @@ Request bodies are limited to 10 MB.
 
 ### Input and Authentication Security
 
-Input validation helps prevent unexpected data from reaching the application logic. The validation layer checks data types, allowed values and field requirements before requests reach the controllers.
+Input validation helps prevent unexpected data from reaching the application logic. The validation layer checks data types, allowed values and field requirements before requests reach the controllers. Injection and authentication failures are both listed among the most common web application security risks (OWASP, 2021).
 
 The login endpoint also returns the same authentication failure response for an unknown username and an incorrect password. This avoids exposing whether a particular username exists.
 
