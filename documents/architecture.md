@@ -1,11 +1,16 @@
-HustleHub+ System Architecture
+# HustleHub+ System Architecture
+
 This document holds the architecture diagram for HustleHub+. The same diagram is embedded in the
 project `README.md`, which is where the written explanation of the system lives.
-HustleHub+ is built on the MERN stack. Part 1 delivers the E and N layers — Express running
-on Node.js — together with an in-memory data store that will be replaced by M (MongoDB) in
-Part 2, and the R layer (React) that will consume this API from the browser in Part 2.
+
+HustleHub+ is built on the MERN stack. Part 1 delivers the **E** and **N** layers — Express running
+on Node.js — together with an in-memory data store that will be replaced by **M** (MongoDB) in
+Part 2, and the **R** layer (React) that will consume this API from the browser in Part 2.
+
 Dashed edges and grey nodes are planned for later parts and are not implemented in Part 1.
-Architecture Diagram
+
+## Architecture Diagram
+
 ```mermaid
 graph TB
     subgraph zClient["Untrusted Zone - Client Layer"]
@@ -120,26 +125,34 @@ graph TB
     style zData fill:#f7f9fb,stroke:#b9c4cf
     style zErrors fill:#f7f9fb,stroke:#b9c4cf
 ```
-Trust Boundary
+
+## Trust Boundary
+
 The boundary sits at the TLS listener in `server.js`. Everything above it — browsers, Postman, curl —
 is untrusted and may send arbitrary input. Everything below it runs inside the application and is
 only reached after transport encryption, security headers, origin checks and rate limiting have been
 applied.
-Request Flow
+
+## Request Flow
+
 Every request crosses the boundary over HTTPS and passes through the global middleware chain in the
 order defined in `app.js`: Helmet, CORS, logging, body parsing, the general rate limit, and finally
 the login rate limit for requests to the login path only. The login limiter is mounted before the
 auth routes so that failed attempts are counted, not only successful ones.
+
 After the middleware chain, the three routes diverge:
-Registration is validated, then the controller checks for a duplicate username, hashes the
-password with bcrypt and stores the new user. No token is issued.
-Login is validated, then the controller looks up the user, compares the supplied password
-against the stored hash and signs a JWT on success.
-The protected route does not run validation. It runs JWT verification first, and the
-controller is only reached once the token has been accepted.
-Registration and login are deliberately not behind JWT verification, since a user cannot hold a
+
+* **Registration** is validated, then the controller checks for a duplicate username, hashes the
+  password with bcrypt and stores the new user. No token is issued.
+* **Login** is validated, then the controller looks up the user, compares the supplied password
+  against the stored hash and signs a JWT on success.
+* **The protected route** does not run validation. It runs JWT verification first, and the
+  controller is only reached once the token has been accepted.
+
+Registration and login are deliberately **not** behind JWT verification, since a user cannot hold a
 token before authenticating. Role authorisation sits between JWT verification and the controller in
 the design, but is not implemented in Part 1.
+
 Errors raised anywhere in the pipeline are handed to the central error handler, which decides the
 status code and returns a safe message. Nothing else in the application writes an error response
 directly.
