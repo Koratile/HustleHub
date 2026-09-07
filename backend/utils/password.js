@@ -2,7 +2,7 @@ const bcrypt = require('bcrypt');
 
 const DEFAULT_SALT_ROUNDS = 12;
 
-function getSaltRounds() {
+function resolveSaltRounds() {
   const rounds = Number(process.env.BCRYPT_SALT_ROUNDS || DEFAULT_SALT_ROUNDS);
 
   if (!Number.isInteger(rounds) || rounds < 10 || rounds > 15) {
@@ -12,12 +12,14 @@ function getSaltRounds() {
   return rounds;
 }
 
+const SALT_ROUNDS = resolveSaltRounds();
+
 async function hashPassword(password) {
   if (typeof password !== 'string' || password.length === 0) {
     throw new TypeError('Password must be a non-empty string.');
   }
 
-  return bcrypt.hash(password, getSaltRounds());
+  return bcrypt.hash(password, SALT_ROUNDS);
 }
 
 async function verifyPassword(password, passwordHash) {
