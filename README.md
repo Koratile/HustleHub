@@ -34,6 +34,7 @@ Part 1 focuses on the security foundations of the system, including user registr
 * [Authentication and Security](#authentication-and-security)
 * [Validation and Error Handling](#validation-and-error-handling)
 * [Testing](#testing)
+* [Screenshots of API Responses](#screenshots-of-api-responses)
 * [Usage](#usage)
 * [Troubleshooting](#troubleshooting)
 * [Known Limitations](#known-limitations)
@@ -863,6 +864,56 @@ Testing screenshots, API responses, the Postman test run and relevant server log
 ```text
 documents/testing-evidence/Testing Evidence.pdf
 ```
+
+---
+
+## Screenshots of API Responses
+
+The figures below show the API responding to both valid and invalid requests. Each was captured
+against the running server described in the Running the Application section. The full set of
+twenty-four captioned figures is in `documents/testing-evidence/Testing Evidence.pdf`.
+
+### Figure 1 — The server running over HTTPS
+
+![The API starting on HTTPS with the local certificate loaded](documents/screenshots/01-https-server-running.png)
+
+*Figure 1: The certificate and private key are present in `backend/config/ssl`, and the server starts on TLS, reporting "Secure server running at https://localhost:5000". The health and auth endpoints are listed under `https` rather than `http`.*
+
+### Figure 2 — Registration, rejection and login
+
+![A curl session showing registration, rejected requests and a successful login](documents/screenshots/02-registration-and-login.png)
+
+*Figure 2: The full sequence. The health endpoint reports that the service is running, a valid registration returns `201`, the role `admin` is refused, a weak password returns four separate policy messages, and login returns a signed JWT.*
+
+### Figure 3 — The JWT-protected route
+
+![The protected route returning a greeting with a token and 401 without one](documents/screenshots/03-protected-route.png)
+
+*Figure 3: The protected route returns a greeting using the username taken from the token. The same request without an `Authorization` header returns `401` and the error code `AUTHENTICATION_REQUIRED`.*
+
+### Figure 4 — Validation rejections
+
+![Postman results showing weak password, privilege escalation and script injection all rejected](documents/screenshots/04-validation-rejections.png)
+
+*Figure 4: Three rejected registrations. The weak password returns all of its complexity failures together, the role `admin` is refused so administrator accounts cannot be created through registration, and a script payload in the username is rejected and is not echoed back in the response.*
+
+### Figure 5 — The full Postman collection run
+
+![The Postman run summary reporting 95 assertions passed and 0 failed](documents/screenshots/05-postman-run-summary.png)
+
+*Figure 5: The run summary and the first results: 95 assertions, all passed, in 4.478 seconds. Registration returns `201` for a freelancer and for a client, and no token is issued at registration, so creating an account does not by itself authenticate the user.*
+
+### Figure 6 — Error handling
+
+![Postman results showing a JSON 404 for an unknown route and a 400 for a malformed body](documents/screenshots/06-error-handling.png)
+
+*Figure 6: An unknown route returns `404` as JSON rather than an HTML error page, so the content type stays consistent for clients. A malformed JSON body returns `400 Bad Request` rather than `500`, which would report a client mistake as a server fault.*
+
+### Figure 7 — The server-side request log
+
+![The server log showing the status codes recorded for each request](documents/screenshots/07-server-request-log.png)
+
+*Figure 7: The same traffic as the server recorded it: `201` responses for the valid registrations, `409` for the duplicate username, then the sequence of `422` validation rejections. The status codes written by the server match the ones the Postman client received.*
 
 ---
 
