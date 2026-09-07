@@ -9,6 +9,7 @@ Part 1 focuses on the backend security foundations of the system, including user
 ## Table of Contents
 
 * [About the Project](#about-the-project)
+* [Video Demonstration](#video-demonstration)
 * [Features](#features)
 * [Technologies Used](#technologies-used)
 * [Project Structure](#project-structure)
@@ -42,6 +43,29 @@ The system is intended to support three main types of users:
 * **Administrators** – manage the platform.
 
 Only `client` and `freelancer` accounts can currently be created through the registration endpoint. Administrator accounts are not created through the public registration API.
+
+---
+
+## Video Demonstration
+
+A video demonstration of the HustleHub+ backend is available on YouTube:
+
+**HustleHub+ Backend Demonstration**
+
+[Watch the HustleHub+ demonstration on YouTube](https://www.youtube.com/watch?v=tyIrBvnCqpY))
+
+The demonstration shows the implemented backend functionality, including:
+
+* Starting the backend application.
+* The HTTPS server running successfully.
+* User registration.
+* User login.
+* JWT generation.
+* Accessing the protected route with a valid JWT.
+* Rejection of unauthenticated requests.
+* Input validation and error responses.
+* API testing using Postman.
+* Relevant security features implemented in Part 1.
 
 ---
 
@@ -157,11 +181,13 @@ The backend follows a layered structure. Each part of the application has a spec
 * `models/userModel.js` provides the in-memory user store.
 * `middleware/errorHandler.js` provides centralised error handling.
 
-For registration and login, the request body is validated before the controller is called. Protected routes instead require a valid JWT in the `Authorization` header.
+For registration and login, the request body is validated before the controller is called. Protected routes require a valid JWT in the `Authorization` header.
 
 The architecture diagram, including the trusted and untrusted areas of the system, is available in:
 
-`documents/architecture.md`
+```text
+documents/architecture.md
+```
 
 ---
 
@@ -200,7 +226,7 @@ npm install
 
 ## Configuration
 
-Create a local `.env` file from the supplied example:
+Create a local `.env` file from the supplied example.
 
 ### macOS / Linux / Git Bash
 
@@ -234,7 +260,9 @@ The `.env` file is ignored by Git so that local configuration and secrets are no
 
 ### JWT Secret
 
-`JWT_SECRET` must contain at least 32 characters. A random value can be generated with:
+`JWT_SECRET` must contain at least 32 characters.
+
+A random value can be generated with:
 
 ```bash
 node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
@@ -293,7 +321,7 @@ curl -k
 
 In Postman, SSL certificate verification needs to be disabled for local testing.
 
-### Other available scripts
+### Other Available Scripts
 
 ```bash
 npm test
@@ -410,15 +438,15 @@ Unknown URLs return a JSON `404` response rather than an HTML error page.
 
 The API uses HTTPS with a locally generated TLS certificate.
 
-The certificate and private key are excluded from the Git repository. The local certificate is intended for development and testing. A trusted certificate authority would be used when deploying the application to a production environment.
+The certificate and private key are excluded from the Git repository. The local certificate is intended for development and testing. A trusted certificate would be used when deploying the application to a production environment.
 
 ### Password Hashing
 
 Passwords are hashed using bcrypt before being stored. The original password is not stored or returned by the API.
 
-bcrypt is designed to make password guessing more expensive by using a configurable work factor and a unique salt for each password (Provos & Mazières, 1999).
+The password hashing configuration uses a configurable bcrypt work factor. The current implementation uses a default value of 12.
 
-The bcrypt cost factor is controlled by `BCRYPT_SALT_ROUNDS`. The application accepts values between 10 and 15 and uses 12 as the default.
+OWASP recommends using dedicated password hashing algorithms rather than storing passwords in plaintext and notes that bcrypt should use an appropriate work factor when it is used (OWASP, 2026).
 
 ### JSON Web Tokens
 
@@ -430,9 +458,7 @@ Protected requests must include the token using the Bearer authentication scheme
 Authorization: Bearer <jwt>
 ```
 
-The application uses HS256 for signing and verification. The expected algorithm is explicitly specified during verification rather than accepting the algorithm supplied by the token itself.
-
-This follows the JWT best-practice guidance provided by the IETF (IETF, 2015; IETF, 2020).
+The application uses HS256 for signing and verification. The accepted signing algorithm is explicitly configured during verification.
 
 The JWT contains:
 
@@ -445,7 +471,9 @@ The JWT contains:
 
 The signature, issuer, audience and expiry are checked when a protected request is received.
 
-The JWT secret is stored in the environment configuration rather than being hard-coded into the application.
+The JWT secret is stored in environment configuration rather than being hard-coded into the application.
+
+The implementation follows current JWT security guidance around signing algorithms, key management and validation of important claims (OWASP, 2026).
 
 ### Rate Limiting
 
@@ -456,7 +484,11 @@ Two rate limits are configured:
 
 The login limiter is applied before the authentication controller so that unsuccessful login attempts are included in the limit.
 
-The login rate limiter is also tested through `tests/rateLimiter.test.js`.
+The login rate limiter is also tested through:
+
+```text
+tests/rateLimiter.test.js
+```
 
 ### Security Headers and CORS
 
@@ -470,7 +502,9 @@ Request bodies are limited to 10 MB.
 
 ### Input and Authentication Security
 
-Input validation helps prevent unexpected data from reaching the application logic. The validation layer checks data types, allowed values and field requirements before requests reach the controllers. Injection and authentication failures are both listed among the most common web application security risks (OWASP, 2021).
+Input validation helps prevent unexpected data from reaching the application logic. The validation layer checks data types, allowed values and field requirements before requests reach the controllers.
+
+The security controls in this project address areas such as authentication failures, injection, security misconfiguration and cryptographic protection identified in the OWASP Top 10:2025 (OWASP, 2025).
 
 The login endpoint also returns the same authentication failure response for an unknown username and an incorrect password. This avoids exposing whether a particular username exists.
 
@@ -588,13 +622,26 @@ The latest recorded full collection run produced:
 * **0 failed**
 * **0 errors**
 
-The collection includes both successful and rejected requests. Examples include invalid roles, NoSQL-style input, script-style input, modified JWT payloads, invalid credentials and malformed JSON.
+The collection includes both successful and rejected requests.
+
+Examples include:
+
+* Invalid roles.
+* NoSQL-style input.
+* Script-style input.
+* Modified JWT payloads.
+* Invalid credentials.
+* Malformed JSON.
+* Missing authentication.
+* Invalid authentication schemes.
+* Expired or invalid tokens.
+* Rate-limit behaviour.
 
 The collection also checks that sensitive information such as passwords and server stack traces are not returned in API responses.
 
 ### Running the Postman Collection
 
-1. Start the API with:
+1. Start the API:
 
 ```bash
 npm run dev
@@ -638,6 +685,8 @@ Once the server is running, the basic authentication flow is:
 
 ### 1. Register
 
+Windows Command Prompt:
+
 ```bash
 curl -k -X POST https://localhost:5000/api/v1/auth/register ^
   -H "Content-Type: application/json" ^
@@ -654,7 +703,7 @@ curl -k -X POST https://localhost:5000/api/v1/auth/login ^
 
 Copy the `token` value from the response.
 
-### 3. Access the protected route
+### 3. Access the Protected Route
 
 ```bash
 curl -k https://localhost:5000/api/v1/auth/protected ^
@@ -685,7 +734,7 @@ From the `backend` directory, run:
 npm run generate-cert
 ```
 
-### Postman reports a certificate error
+### Postman Reports a Certificate Error
 
 The application uses a self-signed certificate for local development.
 
@@ -695,7 +744,7 @@ In Postman, go to:
 
 and disable certificate verification for local testing.
 
-### Postman requests return `404`
+### Postman Requests Return `404`
 
 Make sure the correct Postman environment is selected.
 
@@ -705,7 +754,7 @@ Select:
 
 **HustleHub+ Local (HTTPS)**
 
-### `openssl` is not recognised
+### `openssl` Is Not Recognised
 
 OpenSSL may not be available on the system PATH.
 
@@ -715,7 +764,7 @@ On Windows, Git includes OpenSSL at:
 C:\Program Files\Git\usr\bin\openssl.exe
 ```
 
-### `npm install` fails while installing bcrypt
+### `npm install` Fails While Installing bcrypt
 
 bcrypt uses native components during installation. Make sure Node.js 18 or later is installed and try:
 
@@ -750,10 +799,8 @@ The following limitations apply to Part 1:
 
 ## References
 
-IETF. 2015. *RFC 7519: JSON Web Token (JWT).* [Online]. Available at: https://datatracker.ietf.org/doc/html/rfc7519 [Accessed 3 September 2026].
+OWASP. 2025. *OWASP Top 10:2025.* [Online]. Available at: https://owasp.org/Top10/2025/ [Accessed 3 September 2026].
 
-IETF. 2020. *RFC 8725: JSON Web Token Best Current Practices.* [Online]. Available at: https://datatracker.ietf.org/doc/html/rfc8725 [Accessed 3 September 2026].
+OWASP. 2026. *JSON Web Token Cheat Sheet.* OWASP Cheat Sheet Series. [Online]. Available at: https://cheatsheetseries.owasp.org/cheatsheets/JSON_Web_Token_Cheat_Sheet.html [Accessed 3 September 2026].
 
-OWASP. 2021. *OWASP Top 10:2021.* [Online]. Available at: https://owasp.org/Top10/ [Accessed 3 September 2026].
-
-Provos, N. & Mazières, D. 1999. *A Future-Adaptable Password Scheme.* In: Proceedings of the 1999 USENIX Annual Technical Conference. Berkeley: USENIX Association, pp. 81–91.
+OWASP. 2026. *Password Storage Cheat Sheet.* OWASP Cheat Sheet Series. [Online]. Available at: https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html [Accessed 3 September 2026].
