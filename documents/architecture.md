@@ -1,100 +1,998 @@
-# HustleHub+ System Architecture
+# HustleHub+
 
-## Architecture Diagram
+A secure backend API for a freelance marketplace, developed for Part 1 of the INSY7314 Portfolio of Evidence.
+
+Part 1 focuses on the security foundations of the system, including user registration, login, JWT authentication, input validation, error handling and HTTPS. The frontend, database and additional marketplace functionality will be developed in later parts.
+
+---
+
+## Group Members
+
+| Name            | Student Number |
+| --------------- | -------------- |
+| Atlegang Seboge | ST10443510     |
+| Khumo Machoga   | ST10396677     |
+| Mamaphale Tema  | ST10443515     |
+| Arlo Staples    | ST10404431     |
+
+---
+
+
+## Table of Contents
+
+* [About the Project](#about-the-project)
+* [Video Demonstration](#video-demonstration)
+* [Features](#features)
+* [Technologies Used](#technologies-used)
+* [Project Structure](#project-structure)
+* [System Architecture](#system-architecture)
+* [Prerequisites](#prerequisites)
+* [Installation](#installation)
+* [Configuration](#configuration)
+* [Running the Application](#running-the-application)
+* [API Endpoints](#api-endpoints)
+* [Authentication and Security](#authentication-and-security)
+* [Validation and Error Handling](#validation-and-error-handling)
+* [Testing](#testing)
+* [Usage](#usage)
+* [Troubleshooting](#troubleshooting)
+* [Known Limitations](#known-limitations)
+* [References](#references)
+
+---
+
+## About the Project
+
+HustleHub+ is a freelance marketplace where freelancers can advertise their services and clients can book those services. The planned platform will also handle financial information, including transactions, freelancer earnings and estimated tax information.
+
+Part 1 focuses on building the secure backend foundation that the rest of the system can build on. This includes creating user accounts, authenticating users, protecting routes and making sure that invalid or unexpected input is handled safely.
+
+The system is intended to support three main types of users:
+
+* **Clients** – browse services and make bookings.
+* **Freelancers** – advertise services and track their income.
+* **Administrators** – manage the platform.
+
+Only `client` and `freelancer` accounts can currently be created through the registration endpoint. Administrator accounts are not created through the public registration API.
+
+---
+
+## Video Demonstration
+
+A video demonstration of the HustleHub+ backend is available on YouTube:
+
+**HustleHub+ Backend Demonstration**
+
+[Watch the HustleHub+ demonstration on YouTube](https://www.youtube.com/watch?v=tyIrBvnCqpY)
+
+The demonstration shows the implemented backend functionality, including:
+
+* Starting the backend application.
+* The HTTPS server running successfully.
+* User registration.
+* User login.
+* JWT generation.
+* Accessing the protected route with a valid JWT.
+* Rejection of unauthenticated requests.
+* Input validation and error responses.
+* API testing using Postman.
+* Relevant security features implemented in Part 1.
+
+---
+
+## Features
+
+The following functionality is implemented in Part 1:
+
+* User registration with either a `client` or `freelancer` role.
+* User login with a signed JSON Web Token (JWT).
+* Password hashing using bcrypt.
+* A protected API route requiring a valid JWT.
+* JWT verification including the signature, issuer, audience and expiry.
+* Request-body validation with field-specific error messages.
+* Centralised error handling.
+* JSON error responses without stack traces or server file paths.
+* HTTPS using a locally generated SSL certificate.
+* Security response headers using Helmet.
+* CORS restricted to configured origins.
+* General API rate limiting.
+* A stricter rate limit for login attempts.
+* Request and error logging.
+* Postman testing covering both valid and invalid requests.
+* Automated Jest testing for the login rate limiter.
+
+---
+
+## Technologies Used
+
+| Technology         | Purpose                                |
+| ------------------ | -------------------------------------- |
+| Node.js            | JavaScript runtime                     |
+| Express            | Backend web framework                  |
+| bcrypt             | Password hashing                       |
+| jsonwebtoken       | JWT creation and verification          |
+| express-validator  | Request validation                     |
+| Helmet             | Security response headers              |
+| cors               | Cross-origin request control           |
+| express-rate-limit | API rate limiting                      |
+| morgan             | HTTP request logging                   |
+| dotenv             | Environment variable management        |
+| Jest               | Automated testing                      |
+| Supertest          | HTTP endpoint testing                  |
+| Newman             | Command-line Postman execution         |
+| ESLint             | Code linting                           |
+| Prettier           | Code formatting                        |
+| Postman            | API testing                            |
+| Docker             | Containerisation setup for later parts |
+
+---
+
+## Project Structure
+
+```text
+backend/
+├── app.js
+├── server.js
+├── generate-cert.js
+├── setup.sh
+├── package.json
+├── .env.example
+├── .eslintrc.json
+├── .gitignore
+│
+├── config/
+│   └── jwtConfig.js
+│
+├── routes/
+│   └── authRoutes.js
+│
+├── controllers/
+│   └── authController.js
+│
+├── middleware/
+│   ├── authMiddleware.js
+│   ├── errorHandler.js
+│   ├── logger.js
+│   ├── rateLimiter.js
+│   └── validation.js
+│
+├── validation/
+│   └── validationSchemas.js
+│
+├── models/
+│   └── userModel.js
+│
+└── tests/
+    └── rateLimiter.test.js
+
+devops/
+├── Dockerfile
+└── docker-compose.yml
+
+documents/
+├── architecture.md
+└── testing-evidence/
+    └── Testing Evidence.pdf
+
+postman/
+├── HustleHubPlus.postman_collection.json
+└── HustleHubPlus.local.postman_environment.json
+```
+
+The `devops/` folder also holds the GitHub Classroom configuration and the CI workflow definition. The Docker files are preparation for Part 3 and are not used by Part 1.
+
+---
+
+## System Architecture
+
+HustleHub+ is built on the MERN stack. Part 1 delivers the **E** and **N** layers — Express running on Node.js — together with an in-memory data store that will be replaced by **M** (MongoDB) in Part 2, and the **R** layer (React) that will consume this API from the browser in Part 2.
+
+### Component Responsibilities
+
+| File | Responsibility |
+| --- | --- |
+| `server.js` | Loads the SSL certificate and starts the HTTPS listener |
+| `app.js` | Assembles the middleware chain and mounts the routes |
+| `middleware/rateLimiter.js` | General and login-specific request throttling |
+| `middleware/logger.js` | Request logging for the audit trail |
+| `routes/authRoutes.js` | Maps API paths to guards and controller functions |
+| `middleware/validation.js` | Validates request bodies before the controller runs |
+| `validation/validationSchemas.js` | Defines the individual field rules |
+| `middleware/authMiddleware.js` | Verifies the JWT on protected routes |
+| `controllers/authController.js` | Registration, login and protected-route logic |
+| `utils/password.js` | bcrypt hashing and verification |
+| `utils/token.js` | JWT signing and verification |
+| `config/jwtConfig.js` | Loads and checks the JWT configuration at start-up |
+| `models/userModel.js` | In-memory user store |
+| `middleware/errorHandler.js` | Central error handling and safe error responses |
+
+### Architecture Diagram
+
+The diagram below shows the components, the security controls and the boundary between the untrusted client zone and the trusted server zone. Dashed edges are planned for later parts and are not implemented in Part 1.
 
 ```mermaid
 graph TB
-    subgraph "Untrusted Zone - Client Layer"
-        Browser[Web Browser<br/>React Frontend]
-        Postman[Postman API Client]
+    subgraph zClient["Untrusted Zone - Client Layer"]
+        Browser[Web Browser<br/>React SPA - Part 2]
+        ApiClient[Postman / curl<br/>API Client]
     end
 
-    subgraph "Trusted Zone - Server Layer"
-        
-        subgraph "Network Security"
-            HTTPS[HTTPS/TLS 1.3<br/>SSL Certificates]
-            SecurityHeaders[Security Headers<br/>Helmet.js]
+    subgraph zServer["Trusted Zone - Node.js and Express Backend"]
+
+        subgraph zTransport["Transport Security"]
+            TLS[HTTPS / TLS<br/>Local SSL Certificate<br/>server.js]
         end
 
-        subgraph "API Gateway & Middleware Layer"
-            Express[Express Server]
-            subgraph "Security Middleware"
-                RateLimit[Rate Limiter<br/>express-rate-limit]
-                CORS[CORS Configuration]
-                Logger[Request Logger<br/>Morgan + Custom Logger]
-            end
-            subgraph "Validation Layer"
-                Validator[Input Validation<br/>express-validator]
-                Normalisation[Input Normalisation<br/>trim, lowercase]
-            end
+        subgraph zMiddleware["Global Middleware - app.js, in order"]
+            Helmet[Helmet<br/>Security Headers, CSP, HSTS]
+            Cors[CORS Allowlist<br/>CORS_ORIGIN]
+            Logging[Request Logging<br/>morgan + logger.js]
+            BodyParser[JSON Body Parser<br/>10 MB limit]
+            RateGeneral[General Rate Limit<br/>100 per 15 min on /api]
+            RateLogin[Login Rate Limit<br/>20 per 15 min on /login]
         end
 
-        subgraph "Authentication & Authorization"
-            JWTMiddleware[JWT Authentication<br/>verifyToken - Part 1]
-            RoleCheck[Role Authorization<br/>authorizeRoles - Part 2]
-            PasswordHash[Password Hashing<br/>bcrypt]
-            TokenGen[JWT Generation<br/>jsonwebtoken]
+        subgraph zRoutes["Routing - authRoutes.js"]
+            RegisterRoute[POST /api/v1/auth/register]
+            LoginRoute[POST /api/v1/auth/login]
+            ProtectedRoute[GET /api/v1/auth/protected]
         end
 
-        subgraph "Business Logic Layer"
-            Controllers[Controllers]
-            AuthController[Auth Controller<br/>register/login/me]
-            Services[Services]
-            UserService[User Service<br/>CRUD Operations]
+        subgraph zGuards["Request Guards"]
+            Validate[Input Validation<br/>validation.js + validationSchemas.js]
+            JwtVerify[JWT Verification<br/>authMiddleware.js]
+            Authorize[Role Authorisation<br/>authorize - Part 2]
         end
 
-        subgraph "Data Layer"
-             InMemory[(In-Memory Data Store<br/>users array)]
-            futureDB[(Future: MongoDB<br/>Part 2)]
+        subgraph zLogic["Business Logic"]
+            Controller[Auth Controller<br/>register / login / protected]
         end
 
-        subgraph "Security Monitoring"
-            ErrorHandler[Error Handler<br/>Secure Error Mgmt]
-            AuditLogs[Audit Logs]
-            HealthCheck[Health Check Endpoint]
+        subgraph zUtils["Security Utilities"]
+            Hashing[Password Hashing<br/>bcrypt - utils/password.js]
+            Tokens[JWT Signing HS256<br/>utils/token.js]
+        end
+
+        subgraph zData["Data Layer"]
+            Store[(In-Memory User Store<br/>models/userModel.js)]
+            Mongo[(MongoDB + Mongoose<br/>Part 2)]
+        end
+
+        subgraph zErrors["Error Handling"]
+            ErrorHandler[Central Error Handler<br/>errorHandler.js]
         end
     end
 
-    %% Data flow with clear boundaries
-    Browser -->|HTTPS Boundary| HTTPS
-    Postman -->|HTTPS Boundary| HTTPS
-    
-    %% Internal flow
-    HTTPS --> SecurityHeaders
-    SecurityHeaders --> Express
-    Express --> RateLimit
-    RateLimit --> CORS
-    CORS --> Logger
-    Logger --> Validator
-    Validator --> Normalisation
-    Normalisation --> JWTMiddleware
-    
-    JWTMiddleware --> RoleCheck
-    RoleCheck -.->|Part 2| AuthController
-    AuthController --> PasswordHash
-    AuthController --> TokenGen
-    AuthController --> UserService
-    UserService --> InMemory
-    UserService --> futureDB
-    
-    JWTMiddleware --> ErrorHandler
-    AuthController --> ErrorHandler
-    ErrorHandler --> AuditLogs
-    ErrorHandler --> HealthCheck
+    Browser -->|HTTPS - Trust Boundary| TLS
+    ApiClient -->|HTTPS - Trust Boundary| TLS
 
-    %% Styling
-    classDef untrusted fill:#ffcccc,stroke:#cc0000,color:#000,stroke-width:2px
-    classDef trusted fill:#d4edda,stroke:#155724,color:#000,stroke-width:2px
-    classDef security fill:#ff6b6b,color:#fff
-    classDef auth fill:#4ecdc4,color:#fff
-    classDef data fill:#45b7d1,color:#fff
-    classDef business fill:#96ceb4,color:#000
-    classDef future fill:#ffd93d,color:#000,stroke:#ff6b6b,stroke-width:2px,stroke-dasharray: 5 5
-    
-    class Browser,Postman untrusted
-    class HTTPS,SecurityHeaders,Express,RateLimit,CORS,Logger,Validator,Normalisation,ErrorHandler security
-    class JWTMiddleware,PasswordHash,TokenGen auth
-    class InMemory,futureDB data
-    class Controllers,Services,AuthController,UserService business
-    class RoleCheck,futureDB future
+    TLS --> Helmet
+    Helmet --> Cors
+    Cors --> Logging
+    Logging --> BodyParser
+    BodyParser --> RateGeneral
+    RateGeneral --> RateLogin
+
+    RateLogin --> RegisterRoute
+    RateLogin --> LoginRoute
+    RateLogin --> ProtectedRoute
+
+    RegisterRoute --> Validate
+    LoginRoute --> Validate
+    ProtectedRoute --> JwtVerify
+    JwtVerify -.->|Part 2| Authorize
+
+    Validate --> Controller
+    JwtVerify --> Controller
+
+    Controller --> Hashing
+    Controller --> Tokens
+    Controller --> Store
+    Store -.->|Part 2| Mongo
+
+    Validate -.->|422| ErrorHandler
+    JwtVerify -.->|401| ErrorHandler
+    Controller -.->|errors| ErrorHandler
+
+    classDef untrusted fill:#fbdcdc,stroke:#a32b2b,color:#000,stroke-width:2px
+    classDef transport fill:#cfdcea,stroke:#0f4c75,color:#000,stroke-width:2px
+    classDef middleware fill:#d9ecdf,stroke:#276749,color:#000,stroke-width:2px
+    classDef guard fill:#cdeceb,stroke:#0b7a70,color:#000,stroke-width:2px
+    classDef logic fill:#e2dcf2,stroke:#4a3f9c,color:#000,stroke-width:2px
+    classDef data fill:#dde5ed,stroke:#46566b,color:#000,stroke-width:2px
+    classDef errors fill:#f2dcdc,stroke:#8f3134,color:#000,stroke-width:2px
+    classDef future fill:#ececec,stroke:#8a8a8a,color:#000,stroke-width:2px,stroke-dasharray: 5 5
+
+    class Browser,ApiClient untrusted
+    class TLS transport
+    class Helmet,Cors,Logging,BodyParser,RateGeneral,RateLogin middleware
+    class Validate,JwtVerify guard
+    class Controller logic
+    class Hashing,Tokens guard
+    class Store data
+    class ErrorHandler errors
+    class Authorize,Mongo future
+
+    style zClient fill:#ffffff,stroke:#a32b2b,stroke-width:2px
+    style zServer fill:#ffffff,stroke:#0f4c75,stroke-width:2px
+    style zTransport fill:#f7f9fb,stroke:#b9c4cf
+    style zMiddleware fill:#f7f9fb,stroke:#b9c4cf
+    style zRoutes fill:#f7f9fb,stroke:#b9c4cf
+    style zGuards fill:#f7f9fb,stroke:#b9c4cf
+    style zLogic fill:#f7f9fb,stroke:#b9c4cf
+    style zUtils fill:#f7f9fb,stroke:#b9c4cf
+    style zData fill:#f7f9fb,stroke:#b9c4cf
+    style zErrors fill:#f7f9fb,stroke:#b9c4cf
 ```
+
+The same diagram is also kept in `documents/architecture.md`.
+
+### Request Flow
+
+Every request crosses the trust boundary over HTTPS and then passes through the global middleware chain in the order defined in `app.js`: Helmet, CORS, logging, body parsing, the general rate limit, and finally the login rate limit for requests to the login path only. The login limiter is deliberately mounted before the auth routes so that failed attempts are counted, not only successful ones.
+
+After the middleware chain, the three routes diverge:
+
+* **Registration** is validated, then the controller checks for a duplicate username, hashes the password with bcrypt and stores the new user. No token is issued.
+* **Login** is validated, then the controller looks up the user, compares the supplied password against the stored hash and signs a JWT on success.
+* **The protected route** does not run validation. It runs JWT verification first, and the controller is only reached once the token has been accepted.
+
+Registration and login are deliberately **not** behind JWT verification, since a user cannot hold a token before authenticating. Role-based authorisation sits between JWT verification and the controller in the design, but is not implemented in Part 1.
+
+Errors raised anywhere in the pipeline are handed to the central error handler, which decides the status code and returns a safe message. Nothing else in the application writes an error response directly.
+
+---
+
+## Prerequisites
+
+Before running the project, make sure the following are installed:
+
+* **Node.js 18 or later**
+* **npm 8 or later**
+* **OpenSSL** for generating the local SSL certificate
+* **Postman** if you want to run the supplied API test collection
+
+The Node.js and npm requirements are also defined in the `engines` section of `package.json`.
+
+On Windows, OpenSSL is available with Git at:
+
+```text
+C:\Program Files\Git\usr\bin\openssl.exe
+```
+
+No database is required for Part 1 because users are stored in memory.
+
+---
+
+## Installation
+
+Clone the repository and install the backend dependencies:
+
+```bash
+git clone https://github.com/EMGPRS/insy7314-2026-insy7314-poe-classroom-staplesarlo.git
+cd insy7314-2026-insy7314-poe-classroom-staplesarlo/backend
+npm install
+```
+
+---
+
+## Configuration
+
+Create a local `.env` file from the supplied example.
+
+### macOS / Linux / Git Bash
+
+```bash
+cp .env.example .env
+```
+
+### Windows Command Prompt
+
+```bat
+copy .env.example .env
+```
+
+The `.env` file is ignored by Git so that local configuration and secrets are not committed to the repository. The `.env.example` file is included to show which variables are required.
+
+| Variable                       | Purpose                             |
+| ------------------------------ | ----------------------------------- |
+| `PORT`                         | Port used by the server             |
+| `NODE_ENV`                     | Application environment             |
+| `CORS_ORIGIN`                  | Allowed browser origins             |
+| `JWT_SECRET`                   | Secret used to sign and verify JWTs |
+| `JWT_EXPIRES_IN`               | JWT validity period                 |
+| `JWT_ISSUER`                   | JWT issuer claim                    |
+| `JWT_AUDIENCE`                 | JWT audience claim                  |
+| `BCRYPT_SALT_ROUNDS`           | bcrypt cost factor                  |
+| `RATE_LIMIT_WINDOW_MS`         | General rate-limit window           |
+| `RATE_LIMIT_MAX_REQUESTS`      | General requests allowed per window |
+| `AUTH_RATE_LIMIT_WINDOW_MS`    | Login rate-limit window             |
+| `AUTH_RATE_LIMIT_MAX_REQUESTS` | Login attempts allowed per window   |
+| `LOG_LEVEL`                    | Application logging level           |
+
+### JWT Secret
+
+`JWT_SECRET` must contain at least 32 characters. The application refuses to start if this is not met, so a weak secret cannot be used by accident.
+
+A random value can be generated with:
+
+```bash
+node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
+```
+
+Use a different secret for your own environment and do not commit it to Git.
+
+### bcrypt Work Factor
+
+`BCRYPT_SALT_ROUNDS` must be an integer between 10 and 15. The value is read and checked when the application starts, so a misconfigured work factor stops the server immediately rather than failing on the first registration request.
+
+### SSL Certificate
+
+Generate the local SSL certificate with:
+
+```bash
+npm run generate-cert
+```
+
+This creates the certificate files in:
+
+```text
+backend/config/ssl/
+```
+
+The certificate and private key are ignored by Git and should not be committed.
+
+---
+
+## Running the Application
+
+For development, use:
+
+```bash
+npm run dev
+```
+
+To run the application normally:
+
+```bash
+npm start
+```
+
+When the server starts successfully, it should display information similar to:
+
+```text
+Secure server running at https://localhost:5000
+Environment: development
+Health Check: https://localhost:5000/api/health
+Auth Routes: https://localhost:5000/api/v1/auth
+```
+
+If the output says `HTTP server running` instead of `Secure server running`, the SSL certificate has not been generated. Run `npm run generate-cert` and start the server again.
+
+Because the local certificate is self-signed, tools such as Postman and curl will not automatically trust it.
+
+For curl, use:
+
+```bash
+curl -k
+```
+
+In Postman, SSL certificate verification needs to be disabled for local testing.
+
+### Other Available Scripts
+
+```bash
+npm test
+npm run lint
+npm run format
+npm run security
+```
+
+These run the automated tests, ESLint, Prettier and the npm security audit respectively.
+
+---
+
+## API Endpoints
+
+**Base URL:**
+
+```text
+https://localhost:5000
+```
+
+### Health Check
+
+**GET** `/api/health`
+
+Checks whether the API is running.
+
+Authentication is not required.
+
+---
+
+### Register
+
+**POST** `/api/v1/auth/register`
+
+Creates a new client or freelancer account.
+
+Example request:
+
+```json
+{
+  "username": "leago_t",
+  "password": "Kx9!vLpQ2mZt",
+  "role": "freelancer"
+}
+```
+
+The `role` field is optional and defaults to `client`.
+
+| Status | Meaning                      |
+| ------ | ---------------------------- |
+| `201`  | User registered successfully |
+| `409`  | Username already exists      |
+| `422`  | Validation failed            |
+
+Usernames are compared without regard to case, so `Leago_T` and `leago_t` cannot both be registered.
+
+A JWT is not returned during registration. Login is a separate step.
+
+---
+
+### Login
+
+**POST** `/api/v1/auth/login`
+
+Authenticates an existing user and returns a JWT.
+
+Example request:
+
+```json
+{
+  "username": "leago_t",
+  "password": "Kx9!vLpQ2mZt"
+}
+```
+
+| Status | Meaning                             |
+| ------ | ----------------------------------- |
+| `200`  | Login successful and token returned |
+| `401`  | Invalid credentials                 |
+| `422`  | Username or password is missing     |
+
+Successful login returns:
+
+```json
+{
+  "token": "<jwt>"
+}
+```
+
+---
+
+### Protected Route
+
+**GET** `/api/v1/auth/protected`
+
+This route requires a valid JWT.
+
+Send the token using:
+
+```text
+Authorization: Bearer <jwt>
+```
+
+| Status | Meaning                                                                             |
+| ------ | ----------------------------------------------------------------------------------- |
+| `200`  | Token accepted                                                                      |
+| `401`  | Token missing, malformed, expired, invalid or using the wrong authentication scheme |
+
+Unknown URLs return a JSON `404` response rather than an HTML error page.
+
+---
+
+## Authentication and Security
+
+### HTTPS
+
+The API uses HTTPS with a locally generated TLS certificate.
+
+HTTPS matters here because every request to this API carries either a password or a bearer token. Without transport encryption both would travel in plain text and could be read or modified by anyone on the network path, which would defeat the password hashing and the token signing entirely. Helmet is also configured to send HSTS, so a browser that has once reached the site over HTTPS will refuse to fall back to plain HTTP.
+
+The certificate and private key are excluded from the Git repository. The local certificate is intended for development and testing. A trusted certificate issued by a certificate authority would be used when deploying the application to production.
+
+### Password Hashing
+
+Passwords are hashed using bcrypt before being stored. The original password is never written to the user store, never logged and never returned by the API.
+
+bcrypt was chosen rather than a general-purpose hash such as SHA-256 because it is deliberately slow and salted per password. The cost factor is configurable through `BCRYPT_SALT_ROUNDS` and defaults to 12, which keeps a single hash slow enough to make large-scale offline guessing expensive while remaining fast enough for a login request.
+
+OWASP recommends using dedicated password hashing algorithms rather than storing passwords in plaintext and notes that bcrypt should use an appropriate work factor when it is used (OWASP, 2026b).
+
+### JSON Web Tokens
+
+After a successful login, the API creates a signed JSON Web Token.
+
+Protected requests must include the token using the Bearer authentication scheme:
+
+```text
+Authorization: Bearer <jwt>
+```
+
+The application uses HS256 for signing, and the accepted algorithm is pinned explicitly during verification as well. Pinning the algorithm on verification is what prevents an algorithm-confusion attack, where a forged token declares `none` or a different algorithm in its header and is accepted by a verifier that trusts the header.
+
+The JWT contains:
+
+* User ID, as the `sub` claim (a UUID)
+* Username
+* User role
+* Issuer
+* Audience
+* Issued-at and expiry timestamps
+
+The signature, issuer, audience and expiry are all checked when a protected request is received. Checking the issuer and audience means a token minted for a different service cannot be replayed against this one, even if it happens to be signed with the same secret.
+
+The JWT secret is stored in environment configuration rather than being hard-coded, and the application refuses to start if it is shorter than 32 characters.
+
+Token lifetime is controlled by `JWT_EXPIRES_IN`. The supplied `.env.example` sets seven days so that the demonstration and the test collection can be run without repeatedly re-authenticating. A short lifetime such as `1h`, combined with a refresh mechanism, is what would be used in deployment; this is recorded under Known Limitations.
+
+The implementation follows current JWT security guidance around signing algorithms, key management and validation of important claims (OWASP, 2026a).
+
+### Rate Limiting
+
+Two rate limits are configured:
+
+* **100 requests per 15 minutes** across `/api`
+* **20 login attempts per 15 minutes** on `/api/v1/auth/login`
+
+The login limiter is applied before the authentication controller so that unsuccessful login attempts are included in the limit. Counting only successful requests would leave password guessing unthrottled, which is the case the limiter exists to stop.
+
+The login rate limiter is also tested through:
+
+```text
+tests/rateLimiter.test.js
+```
+
+### Security Headers and CORS
+
+Helmet is used to add security-related HTTP response headers, including a Content Security Policy restricted to same-origin sources and HSTS.
+
+CORS is configured using the `CORS_ORIGIN` environment variable. Browser origins are checked against the configured allowlist rather than reflected back, so an arbitrary site cannot make credentialed requests to the API on behalf of a logged-in user.
+
+Requests without an origin, such as requests from curl or Postman, are permitted for local testing.
+
+Request bodies are limited to 10 MB so that an oversized payload is rejected before it is parsed.
+
+### Input and Authentication Security
+
+Input validation prevents unexpected data from reaching the application logic. The validation layer checks data types, allowed values and field requirements before requests reach the controllers, so the controller can assume it is working with well-formed values.
+
+The security controls in this project address areas such as authentication failures, injection, security misconfiguration and cryptographic protection identified in the OWASP Top 10:2025 (OWASP, 2025).
+
+The login endpoint returns the same status code and the same response body for an unknown username as it does for an incorrect password, so the response itself does not reveal whether an account exists. Response timing still differs between the two cases, and this is recorded under Known Limitations.
+
+The `role` field is restricted to an allow-list of `client` and `freelancer`. `admin` is deliberately excluded, so an attacker cannot escalate privileges simply by adding a role to the registration body.
+
+The project does not currently implement frontend output encoding or HTML sanitisation because user-generated content is not being rendered by a frontend in Part 1.
+
+Role-based access control is also not implemented yet. The user's role is included in the JWT, but protected routes do not currently use the role to make authorisation decisions.
+
+---
+
+## Validation and Error Handling
+
+### Validation
+
+Request bodies are validated before the controller is executed.
+
+The validation rules are defined in:
+
+```text
+backend/validation/validationSchemas.js
+```
+
+and applied by:
+
+```text
+backend/middleware/validation.js
+```
+
+### Registration Validation
+
+| Field      | Rules                                                                                               |
+| ---------- | --------------------------------------------------------------------------------------------------- |
+| `username` | Required, text, 3–30 characters, letters/numbers/full stops/underscores/hyphens only                |
+| `password` | Required, text, minimum 12 characters, including lowercase, uppercase, number and special character |
+| `role`     | Optional; must be `client` or `freelancer` when supplied                                            |
+
+The username character set is an allow-list rather than a block-list. Anything that is not explicitly permitted is rejected, which is what causes script-style and NoSQL-operator payloads to fail before they reach any application logic.
+
+### Login Validation
+
+| Field      | Rules                     |
+| ---------- | ------------------------- |
+| `username` | Required and must be text |
+| `password` | Required and must be text |
+
+The registration password policy is deliberately not repeated during login. Applying the full policy at login would tell an attacker the exact composition rules without needing an account. Login only checks that usable values were supplied before authentication takes place.
+
+The password is also never trimmed, since silently altering a submitted password would make some valid passwords impossible to use.
+
+### Validation Error Response
+
+Validation failures return HTTP `422`.
+
+Example:
+
+```json
+{
+  "success": false,
+  "message": "Validation failed.",
+  "errors": [
+    {
+      "field": "password",
+      "message": "Password must be at least 12 characters long."
+    },
+    {
+      "field": "password",
+      "message": "Password must contain at least one upper-case letter."
+    }
+  ]
+}
+```
+
+The API identifies the field and the failed rule but does not return the submitted value. The validation library includes the submitted value in its raw error output, and for a password field that value is the password itself, so only the field name and the message are passed on to the client.
+
+### Error Handling
+
+Errors are handled centrally by:
+
+```text
+backend/middleware/errorHandler.js
+```
+
+| Situation               |             Status | Response                       |
+| ----------------------- | -----------------: | ------------------------------ |
+| Invalid JSON            |              `400` | Request body is not valid JSON |
+| Request body too large  |              `413` | Request body is too large      |
+| Known application error | Appropriate status | Error message                  |
+| Unexpected error        |              `500` | Generic error message          |
+
+Malformed JSON is detected explicitly so that a body-parser failure returns a controlled `400` rather than falling through to a generic `500` with internal details attached.
+
+Asynchronous failures inside the controllers are passed to this handler explicitly, because Express 4 does not forward rejected promises to error middleware on its own. Without that, an error inside registration or login would escape the handler entirely.
+
+Unexpected errors are logged on the server, including their stack traces, while the client receives a short generic message. This keeps the information needed for debugging on the server and prevents internal file paths and implementation details from being exposed through the API.
+
+---
+
+## Testing
+
+### Postman
+
+The Postman collection is located in:
+
+```text
+postman/HustleHubPlus.postman_collection.json
+```
+
+It contains **23 requests and 95 assertions** covering successful requests, invalid input, authentication, protected routes and error handling.
+
+| Test Area                    | Requests | Assertions |
+| ---------------------------- | -------: | ---------: |
+| Service and HTTPS            |        2 |         11 |
+| Registration – success       |        3 |         11 |
+| Registration – invalid input |        7 |         27 |
+| Login and token issue        |        5 |         23 |
+| JWT-protected route          |        4 |         15 |
+| Error handling               |        2 |          8 |
+| **Total**                    |   **23** |     **95** |
+
+The latest recorded full collection run produced:
+
+* **95 assertions**
+* **95 passed**
+* **0 failed**
+* **0 errors**
+
+The collection includes both successful and rejected requests.
+
+Examples include:
+
+* Invalid roles and attempted privilege escalation to `admin`.
+* NoSQL-style operator input.
+* Script-style input in the username field.
+* Forged JWT payloads carrying the original signature.
+* Invalid credentials.
+* Malformed JSON.
+* Missing authentication.
+* Invalid authentication schemes.
+* Unknown routes.
+
+The collection also checks that sensitive information such as passwords and server stack traces are not returned in API responses.
+
+Each run generates unique usernames, so the collection can be executed repeatedly against a running server without restarting it.
+
+Rate limiting is not exercised by the collection. Tripping the login limiter would cause every subsequent request in the same run to fail for the remainder of the window, which would make the collection unreliable to re-run. Rate limiting is covered by the Jest test described below instead.
+
+### Running the Postman Collection
+
+1. Start the API:
+
+```bash
+npm run dev
+```
+
+2. Import the collection from the `postman/` folder.
+3. Import the supplied Postman environment.
+4. Disable SSL certificate verification in Postman for the local self-signed certificate.
+5. Select the **HustleHub+ Local (HTTPS)** environment.
+6. Run the collection.
+
+### Running the Collection from the Command Line
+
+The same collection can be executed without the Postman interface using Newman. From the repository root, with the API already running:
+
+```bat
+npx newman run postman\HustleHubPlus.postman_collection.json -e postman\HustleHubPlus.local.postman_environment.json --insecure
+```
+
+The `--insecure` flag is required because the development certificate is self-signed. A successful run reports 23 requests and 95 assertions with zero failures.
+
+### Jest
+
+Automated tests are located in:
+
+```text
+backend/tests/rateLimiter.test.js
+```
+
+Run them using:
+
+```bash
+npm test
+```
+
+The tests check that the login rate limit returns `429` after the configured number of attempts and that the login-specific limit does not incorrectly apply to unrelated endpoints.
+
+### Test Evidence
+
+Testing screenshots, API responses, the Postman test run and relevant server logs are available in:
+
+```text
+documents/testing-evidence/Testing Evidence.pdf
+```
+
+---
+
+## Usage
+
+Once the server is running, the basic authentication flow is:
+
+### 1. Register
+
+Windows Command Prompt:
+
+```bat
+curl -k -X POST https://localhost:5000/api/v1/auth/register ^
+  -H "Content-Type: application/json" ^
+  -d "{\"username\":\"leago_t\",\"password\":\"Kx9!vLpQ2mZt\",\"role\":\"freelancer\"}"
+```
+
+### 2. Login
+
+```bat
+curl -k -X POST https://localhost:5000/api/v1/auth/login ^
+  -H "Content-Type: application/json" ^
+  -d "{\"username\":\"leago_t\",\"password\":\"Kx9!vLpQ2mZt\"}"
+```
+
+Copy the `token` value from the response.
+
+### 3. Access the Protected Route
+
+```bat
+curl -k https://localhost:5000/api/v1/auth/protected ^
+  -H "Authorization: Bearer <paste-the-token-here>"
+```
+
+The `^` character is used for line continuation in Windows Command Prompt. On macOS or Linux, use `\` instead.
+
+Postman can also be used for these requests. The supplied collection already contains the required requests and test cases.
+
+---
+
+## Troubleshooting
+
+### `JWT_SECRET must contain at least 32 characters`
+
+Make sure a `.env` file exists and that `JWT_SECRET` contains a value of at least 32 characters.
+
+If necessary, copy `.env.example` to `.env` and generate a new secret using the command in the Configuration section.
+
+### `BCRYPT_SALT_ROUNDS must be an integer between 10 and 15`
+
+The work factor in `.env` is outside the accepted range. Set it to a whole number between 10 and 15, or remove the line to use the default of 12.
+
+### `Error: ENOENT ... cert.pem`
+
+The local SSL certificate has not been generated.
+
+From the `backend` directory, run:
+
+```bash
+npm run generate-cert
+```
+
+### The Server Starts on HTTP Instead of HTTPS
+
+If the console reports `HTTP server running`, the certificate files were not found and the server fell back to plain HTTP for development. Generate the certificate and restart.
+
+### Postman Reports a Certificate Error
+
+The application uses a self-signed certificate for local development.
+
+In Postman, go to:
+
+**Settings → General → SSL certificate verification**
+
+and disable certificate verification for local testing.
+
+### Postman or Newman Reports an Invalid URL
+
+The environment supplies the `baseUrl` used by every request in the collection. If the selected environment has an empty `baseUrl`, requests resolve to a path with no host and all of them fail.
+
+Confirm that the **HustleHub+ Local (HTTPS)** environment is selected and that its `baseUrl` reads `https://localhost:5000`.
+
+### Postman Requests Return `404`
+
+Make sure the correct Postman environment is selected.
+
+Select:
+
+**HustleHub+ Local (HTTPS)**
+
+### `openssl` Is Not Recognised
+
+OpenSSL may not be available on the system PATH.
+
+On Windows, Git includes OpenSSL at:
+
+```text
+C:\Program Files\Git\usr\bin\openssl.exe
+```
+
+### `npm install` Fails While Installing bcrypt
+
+bcrypt uses native components during installation. Make sure Node.js 18 or later is installed and try:
+
+```bash
+npm install --foreground-scripts
+```
+
+---
+
+## Known Limitations
+
+The following limitations apply to Part 1:
+
+* **No persistent database:** Users are stored in memory, so they are lost when the server restarts.
+* **No role-based access control:** User roles are stored in the JWT but are not currently used to restrict individual routes.
+* **Self-signed certificate:** The local certificate is suitable for development and testing but would be replaced with a certificate issued by a trusted authority in production.
+* **HTTPS falls back to HTTP in development:** If no certificate is present, the server starts on plain HTTP so that the application can still be run locally. The console states clearly which mode is active. A deployed configuration sets `NODE_ENV=production`, where a missing certificate stops the server instead.
+* **Long token lifetime in the example configuration:** `.env.example` sets `JWT_EXPIRES_IN` to seven days for demonstration convenience. There is no refresh or revocation mechanism, so a leaked token stays valid for its full lifetime. A short lifetime with refresh tokens is planned for Part 2.
+* **Login response timing:** The response body and status code are identical for an unknown username and an incorrect password, but the two paths take different amounts of time, because the password comparison only runs when a matching account is found. This leaves a timing signal that could be used to confirm whether a username exists. A constant-time login path is planned for Part 2.
+* **Known dependency advisories:** `npm audit` reports three moderate advisories in `qs`, inherited transitively through Express 4's `body-parser`. No non-breaking fix is available within the Express 4 line, so the advisories are accepted for Part 1 and will be resolved by the dependency review planned for Part 3.
+* **Authentication functionality only:** Gigs, bookings and transaction functionality are part of later development.
+* **Windows compatibility:** `npm run clean` uses the Unix `rm -rf` command and will not work directly in Windows Command Prompt.
+
+---
+
+## References
+
+OWASP. 2025. *OWASP Top 10:2025.* [Online]. Available at: https://owasp.org/Top10/2025/ [Accessed 3 September 2026].
+
+OWASP. 2026a. *JSON Web Token Cheat Sheet.* OWASP Cheat Sheet Series. [Online]. Available at: https://cheatsheetseries.owasp.org/cheatsheets/JSON_Web_Token_Cheat_Sheet.html [Accessed 3 September 2026].
+
+OWASP. 2026b. *Password Storage Cheat Sheet.* OWASP Cheat Sheet Series. [Online]. Available at: https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html [Accessed 3 September 2026].
