@@ -31,6 +31,7 @@ Part 1 focuses on the security foundations of the system, including user registr
 * [Configuration](#configuration)
 * [Running the Application](#running-the-application)
 * [API Endpoints](#api-endpoints)
+* [Part 2 Gigs](#part-2-gigs)
 * [Authentication and Security](#authentication-and-security)
 * [Validation and Error Handling](#validation-and-error-handling)
 * [Testing](#testing)
@@ -590,6 +591,75 @@ Authorization: Bearer <jwt>
 | `401`  | Token missing, malformed, expired, invalid or using the wrong authentication scheme |
 
 Unknown URLs return a JSON `404` response rather than an HTML error page.
+
+---
+
+## Part 2 Gigs
+
+Part 2 adds the marketplace's gig catalogue. Every gigs endpoint requires a valid JWT. Clients,
+freelancers and administrators may browse active gigs, while only freelancers may create gigs.
+Update and delete operations load the gig from MongoDB and compare its `freelancer` field with the
+authenticated user's token ID. The API never accepts an owner ID from the request body, so changing
+an ID in the browser cannot transfer or modify another freelancer's gig.
+
+Deleting a gig sets `isActive` to `false` instead of removing the MongoDB document. Inactive gigs
+are excluded from browse and search results, but historical bookings and transaction records can
+continue referencing the original gig. The deletion time is recorded in `deletedAt`, providing an
+audit trail without breaking the relationship from a booking to its original gig.
+
+### Booking integration contract
+
+The booking service reads the gig's `_id`, `freelancer`, `title`, `category`, `price` and
+`isActive` fields. The Gig schema stores `freelancer` as a MongoDB `ObjectId` referencing `User`,
+and stores `price` as a number. A booking can therefore copy the trusted database price and owner
+rather than accepting either value from the browser. New bookings are refused when `isActive` is
+false, while existing Booking and Transaction documents retain their reference after soft deletion.
+Automated schema tests protect this contract from accidental changes.
+
+### Gig role permissions
+
+| Action | Client | Freelancer | Administrator |
+| --- | :---: | :---: | :---: |
+| Browse and search active gigs | Yes | Yes | Yes |
+| View active gig details | Yes | Yes | Yes |
+| Create a gig | No | Yes | No |
+| Edit a gig they own | No | Yes | No |
+| Delete a gig they own | No | Yes | No |
+| Edit or delete another freelancer's gig | No | No | No |
+| Book an active gig | Yes | No | No |
+
+The React frontend provides the following routes:
+
+| Page | Route | Access |
+| --- | --- | --- |
+| Browse gigs | `/gigs` | Any authenticated role |
+| Gig details | `/gigs/:id` | Any authenticated role |
+| My gigs | `/freelancer/gigs` | Freelancer only |
+| Create gig | `/freelancer/gigs/new` | Freelancer only |
+| Edit gig | `/freelancer/gigs/:id/edit` | Owning freelancer only |
+
+### Gig API endpoints
+
+| Method | Endpoint | Purpose | Access |
+| --- | --- | --- | --- |
+| `GET` | `/api/v1/gigs` | Browse, search, filter and paginate active gigs | Authenticated |
+| `GET` | `/api/v1/gigs/mine` | List the authenticated freelancer's active and deleted gigs | Freelancer |
+| `GET` | `/api/v1/gigs/:id` | View a gig | Authenticated |
+| `POST` | `/api/v1/gigs` | Create a gig using the token ID as owner | Freelancer |
+| `PATCH` | `/api/v1/gigs/:id` | Update an owned active gig | Owning freelancer |
+| `DELETE` | `/api/v1/gigs/:id` | Soft-delete an owned gig | Owning freelancer |
+
+Gig input is allow-listed and validated before the controller runs. Titles are limited to 3-100
+characters, descriptions to 20-2000 characters, prices to R1-R1,000,000 and delivery times to
+1-365 whole days. Categories come from a fixed allow-list. HTML and script markup is removed both
+before validation and by the Mongoose schema setter before storage. Search text is length-limited
+and escaped before it is placed in a regular expression, preventing user input from changing the
+meaning or cost of the database search.
+
+Backend tests cover active-only browsing, escaped search input, trusted ownership assignment,
+cross-owner update rejection, soft deletion and sanitisation. Frontend tests cover rendering browse
+results, submitting searches, client booking navigation and freelancer gig creation. The Postman
+folder `postman/parts/gigs.postman_collection.json` contains positive and negative API flows.
 
 ---
 
