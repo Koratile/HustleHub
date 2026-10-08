@@ -1,0 +1,177 @@
+{
+	"info": {
+		"_postman_id": "e8ec1960-c735-541a-ab82-5277331d9740",
+		"name": "HustleHub+ Part 2 - Income (Leago)",
+		"description": "Income summary tests. Needs the clientToken and freelancerToken variables, which Arlo's Setup folder fills in. To run this part on its own, paste tokens into the collection's Variables tab.",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+	},
+	"item": [
+		{
+			"id": "e6e0d400-9ef9-5ed9-a3cc-276743c1aeea",
+			"name": "Income",
+			"item": [
+				{
+					"id": "4c11915b-1110-5251-8f2c-78ec52593d6e",
+					"name": "Positive",
+					"item": [
+						{
+							"id": "2dc5290c-2b3f-5ff1-9c79-2d3b3277f3a8",
+							"name": "Freelancer gets their income summary (200)",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test('Status is 200', function () {",
+											"    pm.response.to.have.status(200);",
+											"});",
+											"pm.test('Summary has the expected shape', function () {",
+											"    const data = pm.response.json().data;",
+											"    pm.expect(data.currency).to.eql('ZAR');",
+											"    pm.expect(data.totalEarned).to.be.a('number');",
+											"    pm.expect(data.paidBookings).to.be.a('number');",
+											"    pm.expect(data.byGig).to.be.an('array');",
+											"    pm.expect(data.byMonth).to.be.an('array');",
+											"});",
+											"pm.test('Total equals the sum of the per-gig totals', function () {",
+											"    const data = pm.response.json().data;",
+											"    const sum = data.byGig.reduce(function (total, row) { return total + row.total; }, 0);",
+											"    pm.expect(data.totalEarned).to.eql(sum);",
+											"});"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "GET",
+								"header": [
+									{
+										"key": "Authorization",
+										"value": "Bearer {{freelancerToken}}"
+									}
+								],
+								"url": {
+									"raw": "{{baseUrl}}/api/v1/income/summary",
+									"host": [
+										"{{baseUrl}}"
+									],
+									"path": [
+										"api",
+										"v1",
+										"income",
+										"summary"
+									]
+								}
+							},
+							"response": []
+						}
+					]
+				},
+				{
+					"id": "6bdc2d67-19d4-57e9-a8ea-8a3362b2b7b9",
+					"name": "Negative",
+					"item": [
+						{
+							"id": "e917cef2-7713-5914-a76b-64e35db2c0cd",
+							"name": "Client is refused the income summary (403)",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test('Status is 403', function () {",
+											"    pm.response.to.have.status(403);",
+											"});",
+											"pm.test('No income figures are returned', function () {",
+											"    pm.expect(pm.response.json().data).to.eql(undefined);",
+											"});"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "GET",
+								"header": [
+									{
+										"key": "Authorization",
+										"value": "Bearer {{clientToken}}"
+									}
+								],
+								"url": {
+									"raw": "{{baseUrl}}/api/v1/income/summary",
+									"host": [
+										"{{baseUrl}}"
+									],
+									"path": [
+										"api",
+										"v1",
+										"income",
+										"summary"
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"id": "f4e7331a-232b-5ef3-a079-7cfa1f84e9d2",
+							"name": "No token is refused (401)",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test('Status is 401', function () {",
+											"    pm.response.to.have.status(401);",
+											"});",
+											"pm.test('Error is JSON with success false', function () {",
+											"    pm.expect(pm.response.json().success).to.eql(false);",
+											"});"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "GET",
+								"header": [],
+								"url": {
+									"raw": "{{baseUrl}}/api/v1/income/summary",
+									"host": [
+										"{{baseUrl}}"
+									],
+									"path": [
+										"api",
+										"v1",
+										"income",
+										"summary"
+									]
+								}
+							},
+							"response": []
+						}
+					]
+				}
+			],
+			"description": "Only a freelancer may see income, and only their own."
+		}
+	],
+	"variable": [
+		{
+			"key": "baseUrl",
+			"value": "https://localhost:5000",
+			"type": "string"
+		},
+		{
+			"key": "freelancerToken",
+			"value": "",
+			"type": "string"
+		},
+		{
+			"key": "clientToken",
+			"value": "",
+			"type": "string"
+		}
+	]
+}
