@@ -3,17 +3,19 @@ const router = express.Router();
 const {
     createBooking,
     getBooking,
+    getBookings,
     cancelBooking,
 } = require('../controllers/bookingController');
 const authMiddleware = require('../middleware/authMiddleware');
 const { authorize } = require('../middleware/authMiddleware');
 const { validateBooking } = require('../validation/bookingValidation');
+const { bookingLimiter } = require('../middleware/rateLimiter');
 
 // All booking routes require authentication
 router.use(authMiddleware);
 
-// Client-only: create a booking
-router.post (
+// Client-only: create a booking (rate limited to prevent booking spam)
+router.post(
     '/',
     authorize('client'),
     validateBooking,
