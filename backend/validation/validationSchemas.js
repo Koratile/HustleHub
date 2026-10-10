@@ -1,6 +1,6 @@
 const { body } = require('express-validator');
 
-// Admin is left out on purpose so nobody should be able to register as one.
+// Admin is left out on purpose so nobody can register as one.
 const ALLOWED_ROLES = ['client', 'freelancer'];
 
 const usernameRules = body('username')
@@ -11,6 +11,13 @@ const usernameRules = body('username')
     .withMessage('Username must be between 3 and 30 characters.')
   .matches(/^[a-zA-Z0-9._-]+$/)
     .withMessage('Username may only contain letters, numbers, full stops, underscores and hyphens.');
+
+const emailRules = body('email')
+  .exists({ checkFalsy: true }).withMessage('Email is required.').bail()
+  .isString().withMessage('Email must be text.').bail()
+  .trim()
+  .isEmail().withMessage('Please provide a valid email address.')
+  .normalizeEmail();
 
 const roleRules = body('role')
   .optional()
@@ -31,12 +38,14 @@ const passwordRules = body('password')
   .matches(/[0-9]/).withMessage('Password must contain at least one number.')
   .matches(/[^A-Za-z0-9]/).withMessage('Password must contain at least one special character.');
 
-// login only checks that something usable was sent applying the full password
-// policy here would hand an attacker the rules
-const loginUsernameRules = body('username')
-  .exists({ checkFalsy: true }).withMessage('Username is required.').bail()
-  .isString().withMessage('Username must be text.').bail()
-  .trim();
+// Login only checks presence — applying the full password policy here would
+// hand an attacker the rules.
+const loginEmailRules = body('email')
+  .exists({ checkFalsy: true }).withMessage('Email is required.').bail()
+  .isString().withMessage('Email must be text.').bail()
+  .trim()
+  .isEmail().withMessage('Please provide a valid email address.')
+  .normalizeEmail();
 
 const loginPasswordRules = body('password')
   .exists({ checkFalsy: true }).withMessage('Password is required.').bail()
@@ -45,8 +54,9 @@ const loginPasswordRules = body('password')
 module.exports = {
   ALLOWED_ROLES,
   usernameRules,
+  emailRules,
   roleRules,
   passwordRules,
-  loginUsernameRules,
+  loginEmailRules,
   loginPasswordRules,
 };

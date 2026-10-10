@@ -1,6 +1,7 @@
 const { validationResult } = require('express-validator');
 const {
   usernameRules,
+  emailRules,
   roleRules,
   passwordRules,
   loginUsernameRules,
@@ -26,7 +27,7 @@ const handleValidationErrors = (req, res, next) => {
   });
 };
 
-const validateRegister = [usernameRules, passwordRules, roleRules, handleValidationErrors];
+const validateRegister = [usernameRules, emailRules, passwordRules, roleRules, handleValidationErrors];
 
 const validateLogin = [loginUsernameRules, loginPasswordRules, handleValidationErrors];
 
