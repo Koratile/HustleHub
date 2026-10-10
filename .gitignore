@@ -7,3 +7,6 @@ coverage/
 # OS and IDE files
 .DS_Store
 .idea/
+
+# Newman / Postman test reports
+postman/newman-report.json
