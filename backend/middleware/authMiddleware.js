@@ -1,4 +1,5 @@
 const { verifyToken } = require('../utils/token');
+const User = require('../models/userModel');
 
 function sendAuthError(res, status, code, message) {
   return res.status(status).json({
@@ -8,7 +9,7 @@ function sendAuthError(res, status, code, message) {
   });
 }
 
-function authMiddleware(req, res, next) {
+async function authMiddleware(req, res, next) {
   const authorization = req.get('authorization');
 
   if (!authorization || !authorization.startsWith('Bearer ')) {
@@ -33,12 +34,45 @@ function authMiddleware(req, res, next) {
   try {
     const payload = verifyToken(token);
 
+    // Fetch user from DB to check current state
+    const user = await User.findById(payload.sub).select('+password');
+    if (!user) {
+      return sendAuthError(
+        res,
+        401,
+        'USER_NOT_FOUND',
+        'User no longer exists.',
+      );
+    }
+
+    if (!user.isActive) {
+      return sendAuthError(
+        res,
+        403,
+        'ACCOUNT_DEACTIVATED',
+        'Your account has been deactivated.',
+      );
+    }
+
+    // Check tokenVersion (logout invalidation)
+    if ((user.tokenVersion || 0) !== (payload.tokenVersion || 0)) {
+      return sendAuthError(
+        res,
+        401,
+        'TOKEN_INVALIDATED',
+        'This token has been invalidated. Please log in again.',
+      );
+    }
+
     req.user = {
-      id: payload.sub,
-      username: payload.username,
-      role: payload.role,
+      id: user._id.toString(),
+      username: user.username,
+      usernameDisplay: user.usernameDisplay,
+      email: user.email,
+      role: user.role,
     };
 
+    req.fullUser = user; // Full doc if needed downstream
     return next();
   } catch {
     return sendAuthError(
@@ -65,7 +99,7 @@ function authorize(...allowedRoles) {
   };
 }
 
-// Default export preserves her existing route import:
+// Default export preserves existing route imports:
 // const authMiddleware = require('../middleware/authMiddleware');
 module.exports = authMiddleware;
 module.exports.authMiddleware = authMiddleware;
