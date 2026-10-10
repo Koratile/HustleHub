@@ -12,6 +12,9 @@ function ensureJwtConfig() {
 function generateToken(user) {
   ensureJwtConfig();
 
+  // Support both MongoDB (_id) and in-memeory (id) user objects
+  const userId = user._id || user.id;
+
   if (!user || (!user.id && !user.username)) {
     throw new TypeError('A user id or username is required to generate a token.');
   }
@@ -19,6 +22,9 @@ function generateToken(user) {
   const payload = {};
   if (user.username) payload.username = user.username;
   if (user.role) payload.role = user.role;
+
+  // tokenVersion for logout invalidation
+  payload.tokenVersion = user.tokenVersion || 0;
 
   const options = {
     algorithm: JWT_ALGORITHM,
