@@ -1,0 +1,251 @@
+{
+  "info": {
+    "_postman_id": "arlo-auth-admin-001",
+    "name": "HustleHub+ - Auth & Admin (Arlo)",
+    "description": "Auth + Admin positive and negative tests. Run with Newman.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "base_url", "value": "https://localhost:5001" },
+    { "key": "client_token", "value": "" },
+    { "key": "admin_token", "value": "" },
+    { "key": "client_email", "value": "arlo.client@test.local" },
+    { "key": "admin_email", "value": "admin@hustlehub.local" },
+    { "key": "admin_password", "value": "AdminPass123!" },
+    { "key": "test_user_id", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "01 - Auth (Positive)",
+      "item": [
+        {
+          "name": "Register Client",
+          "event": [{
+            "listen": "test",
+            "script": { "exec": [
+              "pm.test('201 or 409 (re-run safe)', () => {",
+              "  pm.expect([201, 409]).to.include(pm.response.code);",
+              "});"
+            ]}
+          }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"username\": \"arlo_client\",\n  \"email\": \"{{client_email}}\",\n  \"password\": \"ClientPass123!Aa\",\n  \"role\": \"client\"\n}" },
+            "url": { "raw": "{{base_url}}/api/v1/auth/register", "host": ["{{base_url}}"], "path": ["api","v1","auth","register"] }
+          }
+        },
+        {
+          "name": "Login Client (email)",
+          "event": [{
+            "listen": "test",
+            "script": { "exec": [
+              "pm.test('200 OK', () => pm.response.to.have.status(200));",
+              "pm.test('Has token', () => pm.expect(pm.response.json()).to.have.property('token'));",
+              "if (pm.response.code === 200) {",
+              "  pm.collectionVariables.set('client_token', pm.response.json().token);",
+              "}"
+            ]}
+          }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"{{client_email}}\",\n  \"password\": \"ClientPass123!Aa\"\n}" },
+            "url": { "raw": "{{base_url}}/api/v1/auth/login", "host": ["{{base_url}}"], "path": ["api","v1","auth","login"] }
+          }
+        },
+        {
+          "name": "Get My Profile",
+          "event": [{
+            "listen": "test",
+            "script": { "exec": [
+              "pm.test('200 OK', () => pm.response.to.have.status(200));",
+              "pm.test('Returns email', () => {",
+              "  const body = pm.response.json();",
+              "  pm.expect(body.user.email).to.eql(pm.collectionVariables.get('client_email'));",
+              "});"
+            ]}
+          }],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{client_token}}" }],
+            "url": { "raw": "{{base_url}}/api/v1/auth/me", "host": ["{{base_url}}"], "path": ["api","v1","auth","me"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "02 - Auth (Negative)",
+      "item": [
+        {
+          "name": "NEG - Duplicate Email",
+          "event": [{
+            "listen": "test",
+            "script": { "exec": [
+              "pm.test('409 Conflict', () => pm.response.to.have.status(409));",
+              "pm.test('Clear message', () => {",
+              "  pm.expect(pm.response.json().message).to.include('already');",
+              "});"
+            ]}
+          }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"username\": \"arlo_client_dup\",\n  \"email\": \"{{client_email}}\",\n  \"password\": \"ClientPass123!Aa\",\n  \"role\": \"client\"\n}" },
+            "url": { "raw": "{{base_url}}/api/v1/auth/register", "host": ["{{base_url}}"], "path": ["api","v1","auth","register"] }
+          }
+        },
+        {
+          "name": "NEG - Weak Password",
+          "event": [{
+            "listen": "test",
+            "script": { "exec": [
+              "pm.test('422 Validation failed', () => pm.response.to.have.status(422));",
+              "pm.test('Has password error', () => {",
+              "  const body = pm.response.json();",
+              "  pm.expect(body.errors.some(e => e.field === 'password')).to.be.true;",
+              "});"
+            ]}
+          }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"username\": \"weakuser\",\n  \"email\": \"weak@test.local\",\n  \"password\": \"weak\",\n  \"role\": \"client\"\n}" },
+            "url": { "raw": "{{base_url}}/api/v1/auth/register", "host": ["{{base_url}}"], "path": ["api","v1","auth","register"] }
+          }
+        },
+        {
+          "name": "NEG - Register as Admin (blocked)",
+          "event": [{
+            "listen": "test",
+            "script": { "exec": [
+              "pm.test('422 (role not allowed)', () => pm.response.to.have.status(422));"
+            ]}
+          }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"username\": \"wannabe_admin\",\n  \"email\": \"wannabe@test.local\",\n  \"password\": \"AdminAttempt123!Aa\",\n  \"role\": \"admin\"\n}" },
+            "url": { "raw": "{{base_url}}/api/v1/auth/register", "host": ["{{base_url}}"], "path": ["api","v1","auth","register"] }
+          }
+        },
+        {
+          "name": "NEG - Wrong Password",
+          "event": [{
+            "listen": "test",
+            "script": { "exec": [
+              "pm.test('401 Unauthorized', () => pm.response.to.have.status(401));"
+            ]}
+          }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"{{client_email}}\",\n  \"password\": \"WrongPass123!\"\n}" },
+            "url": { "raw": "{{base_url}}/api/v1/auth/login", "host": ["{{base_url}}"], "path": ["api","v1","auth","login"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "03 - Logout Invalidation",
+      "item": [
+        {
+          "name": "Logout (invalidates token)",
+          "event": [{
+            "listen": "test",
+            "script": { "exec": ["pm.test('200 OK', () => pm.response.to.have.status(200));"] }
+          }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{client_token}}" }],
+            "url": { "raw": "{{base_url}}/api/v1/auth/logout", "host": ["{{base_url}}"], "path": ["api","v1","auth","logout"] }
+          }
+        },
+        {
+          "name": "NEG - Old Token Rejected After Logout",
+          "event": [{
+            "listen": "test",
+            "script": { "exec": [
+              "pm.test('401 Unauthorized', () => pm.response.to.have.status(401));"
+            ]}
+          }],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{client_token}}" }],
+            "url": { "raw": "{{base_url}}/api/v1/auth/me", "host": ["{{base_url}}"], "path": ["api","v1","auth","me"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "04 - Admin (Positive)",
+      "item": [
+        {
+          "name": "Login Admin",
+          "event": [{
+            "listen": "test",
+            "script": { "exec": [
+              "pm.test('200 OK', () => pm.response.to.have.status(200));",
+              "if (pm.response.code === 200) {",
+              "  pm.collectionVariables.set('admin_token', pm.response.json().token);",
+              "}"
+            ]}
+          }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"{{admin_email}}\",\n  \"password\": \"{{admin_password}}\"\n}" },
+            "url": { "raw": "{{base_url}}/api/v1/auth/login", "host": ["{{base_url}}"], "path": ["api","v1","auth","login"] }
+          }
+        },
+        {
+          "name": "List Users",
+          "event": [{
+            "listen": "test",
+            "script": { "exec": [
+              "pm.test('200 OK', () => pm.response.to.have.status(200));",
+              "pm.test('Returns array', () => pm.expect(pm.response.json().data).to.be.an('array'));"
+            ]}
+          }],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{admin_token}}" }],
+            "url": { "raw": "{{base_url}}/api/v1/admin/users", "host": ["{{base_url}}"], "path": ["api","v1","admin","users"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "05 - Admin (Negative)",
+      "item": [
+        {
+          "name": "NEG - Client Cannot List Users",
+          "event": [{
+            "listen": "test",
+            "script": { "exec": [
+              "pm.test('401 or 403', () => pm.expect([401, 403]).to.include(pm.response.code));"
+            ]}
+          }],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{client_token}}" }],
+            "url": { "raw": "{{base_url}}/api/v1/admin/users", "host": ["{{base_url}}"], "path": ["api","v1","admin","users"] }
+          }
+        },
+        {
+          "name": "NEG - Unauthenticated Admin Access",
+          "event": [{
+            "listen": "test",
+            "script": { "exec": [
+              "pm.test('401 Unauthorized', () => pm.response.to.have.status(401));"
+            ]}
+          }],
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{base_url}}/api/v1/admin/users", "host": ["{{base_url}}"], "path": ["api","v1","admin","users"] }
+          }
+        }
+      ]
+    }
+  ]
+}
