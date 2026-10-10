@@ -30,7 +30,7 @@ const userSchema = new mongoose.Schema(
       type: String,
       required: [true, 'Password is required'],
       minlength: [8, 'Password must be at least 8 characters'],
-      select: false, // Don't return password by default
+      select: false,
     },
     role: {
       type: String,
@@ -45,7 +45,7 @@ const userSchema = new mongoose.Schema(
       type: Date,
       default: null,
     },
-    // JWT blacklist for logout (simple approach)
+    // Incremented on logout/deactivation to invalidate outstanding tokens.
     tokenVersion: {
       type: Number,
       default: 0,
@@ -56,31 +56,31 @@ const userSchema = new mongoose.Schema(
   }
 );
 
-// Indexes for lookups
-userSchema.index({ email: 1 });
-userSchema.index({ username: 1 });
+// Non-unique lookups only.
+// `unique: true` on username and email already creates their indexes.
 userSchema.index({ role: 1 });
 
 /**
- * Compare a plaintext password with the stored hash
+ * Compare a plaintext password with the stored hash.
  */
 userSchema.methods.comparePassword = async function (candidatePassword) {
   return bcrypt.compare(candidatePassword, this.password);
 };
 
-/**
- * Remove sensitive fields when converting to JSON
- */
+ // Safe projection of the user document for API responses.
+ // Never includes password or tokenVersion.
+
 userSchema.methods.toSafeJSON = function () {
   return {
-    id: this._id,
+    id: this._id.toString(),
     username: this.username,
     usernameDisplay: this.usernameDisplay,
     email: this.email,
     role: this.role,
     isActive: this.isActive,
-    createdAt: this.createdAt,
     lastLogin: this.lastLogin,
+    createdAt: this.createdAt,
+    updatedAt: this.updatedAt,
   };
 };
 

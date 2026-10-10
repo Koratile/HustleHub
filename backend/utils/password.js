@@ -12,7 +12,6 @@ function resolveSaltRounds() {
   return rounds;
 }
 
-
 async function hashPassword(password) {
   if (typeof password !== 'string' || password.length === 0) {
     throw new TypeError('Password must be a non-empty string.');
