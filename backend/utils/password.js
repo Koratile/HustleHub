@@ -12,14 +12,13 @@ function resolveSaltRounds() {
   return rounds;
 }
 
-const SALT_ROUNDS = resolveSaltRounds();
 
 async function hashPassword(password) {
   if (typeof password !== 'string' || password.length === 0) {
     throw new TypeError('Password must be a non-empty string.');
   }
 
-  return bcrypt.hash(password, SALT_ROUNDS);
+  return bcrypt.hash(password, resolveSaltRounds());
 }
 
 async function verifyPassword(password, passwordHash) {
