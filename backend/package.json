@@ -18,7 +18,8 @@
     "docker:build": "docker build -f devops/Dockerfile -t hustlehub-backend .",
     "docker:run": "docker run -p 5000:5000 --env-file .env hustlehub-backend",
     "docker:compose": "docker-compose -f devops/docker-compose.yml up",
-    "docker:compose:down": "docker-compose -f devops/docker-compose.yml down"
+    "docker:compose:down": "docker-compose -f devops/docker-compose.yml down",
+    "test:db": "node scripts/test-connection.js"
   },
   "keywords": [
     "express",
