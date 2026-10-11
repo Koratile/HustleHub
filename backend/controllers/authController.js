@@ -1,4 +1,4 @@
-const { User } = require('../models/userModel');   // actually: module.exports = User
+const User = require('../models/userModel');
 const { hashPassword, verifyPassword } = require('../utils/password');
 const { generateToken } = require('../utils/token');
 
@@ -10,7 +10,6 @@ exports.register = async (req, res, next) => {
       return res.status(422).json({ message: 'Role must be client or freelancer' });
     }
 
-    // Case-insensitive duplicate check on username OR email
     const existing = await User.findOne({
       $or: [
         { username: username.toLowerCase() },
@@ -21,6 +20,7 @@ exports.register = async (req, res, next) => {
       return res.status(409).json({ message: 'Username or email already exists' });
     }
 
+    // password.js hashes; the schema has no pre-save hook, so hash here.
     const hashedPassword = await hashPassword(password);
 
     const user = await User.create({
@@ -44,7 +44,7 @@ exports.login = async (req, res, next) => {
   try {
     const { username, password } = req.body;
 
-    // password has `select: false`, so pull it in explicitly
+    // password has `select: false` on the schema
     const user = await User.findOne({ username: username.toLowerCase() }).select('+password');
     if (!user) return res.status(401).json({ message: 'Invalid credentials' });
 
@@ -52,7 +52,7 @@ exports.login = async (req, res, next) => {
       return res.status(403).json({ message: 'Account is deactivated' });
     }
 
-    const match = await user.comparePassword(password);
+    const match = await verifyPassword(password, user.password);
     if (!match) return res.status(401).json({ message: 'Invalid credentials' });
 
     user.lastLogin = new Date();
@@ -67,6 +67,7 @@ exports.login = async (req, res, next) => {
 
 exports.getMe = async (req, res, next) => {
   try {
+    // authMiddleware reshapes req.user, so `id` is correct here
     const user = await User.findById(req.user.id);
     if (!user) return res.status(404).json({ message: 'User not found' });
     return res.json({ data: user.toSafeJSON() });
@@ -77,8 +78,8 @@ exports.getMe = async (req, res, next) => {
 
 exports.logout = async (req, res, next) => {
   try {
-    // Bump tokenVersion so the current token (and any other outstanding ones)
-    // become invalid immediately. Assumes authMiddleware checks this claim.
+    // Bump tokenVersion — authMiddleware compares it to the JWT claim
+    // on every request, so this immediately invalidates outstanding tokens.
     await User.findByIdAndUpdate(req.user.id, { $inc: { tokenVersion: 1 } });
     return res.json({ message: 'Logged out' });
   } catch (error) {
