@@ -16,6 +16,10 @@ uploads/
 # Environment
 .env
 .env.local
+.env.*.local
+
+# Keep the template — it has no secrets
+!.env.example
 
 # OS / IDE junk
 .DS_Store
