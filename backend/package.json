@@ -19,7 +19,8 @@
     "docker:run": "docker run -p 5000:5000 --env-file .env hustlehub-backend",
     "docker:compose": "docker-compose -f devops/docker-compose.yml up",
     "docker:compose:down": "docker-compose -f devops/docker-compose.yml down",
-    "seed:admin": "node scripts/seedAdmin.js"
+    "seed:admin": "node scripts/seedAdmin.js",
+    "test:db": "node scripts/test-connection.js"
   },
   "keywords": [
     "express",
