@@ -19,7 +19,8 @@ export default function BookGig() {
     const fetchGig = async () => {
       try {
         const { data } = await api.get(`/gigs/${gigId}`);
-        setGig(data.data);
+        // GET /gigs/:id replies { success, data: { gig } }
+        setGig(data.data.gig ?? data.data);
       } catch (err) {
         setError('Could not load gig details');
       } finally {

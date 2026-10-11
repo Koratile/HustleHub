@@ -1,20 +1,23 @@
 const mongoose = require('mongoose');
 
 /**
- * Connect to MongoDB Atlas
+ * Connect to MongoDB (Atlas). server.js calls this before it starts listening, so the API never
+ * accepts requests it can't serve.
  */
 const connectDB = async () => {
   const MONGODB_URI = process.env.MONGODB_URI;
 
-  // Skip if no connection string (Part 1 in-memory mode)
+  // Every model is a Mongoose model now, so there is nothing to fall back to: without a
+  // connection string each request would just hang for 10 seconds and fail.
   if (!MONGODB_URI) {
-    console.log('MONGODB_URI not set. Using in-memory storage.');
-    return null;
+    console.error('MONGODB_URI is not set in backend/.env, so the API cannot reach the database.');
+    console.error('Add the MongoDB connection string the group shared privately (never commit it).');
+    process.exit(1);
   }
 
   try {
     const conn = await mongoose.connect(MONGODB_URI, {
-      serverSelectionTimeoutMS: 5000,
+      serverSelectionTimeoutMS: 10000,
     });
 
     console.log(`MongoDB connected: ${conn.connection.host}`);

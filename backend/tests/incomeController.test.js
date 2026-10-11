@@ -1,6 +1,6 @@
-// The Transaction model is Khumo's. This test swaps it for a stand-in so the income maths can
-// be checked without a database (and before the real model exists).
-jest.mock('../models/transactionModel', () => ({ find: jest.fn() }), { virtual: true });
+// The Transaction model is swapped for a stand-in so the income maths can be checked
+// without a database.
+jest.mock('../models/transactionModel', () => ({ find: jest.fn() }));
 
 const Transaction = require('../models/transactionModel');
 const { getIncomeSummary } = require('../controllers/incomeController');

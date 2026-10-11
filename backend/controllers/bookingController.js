@@ -52,17 +52,25 @@ exports.createBooking = async (req, res, next) => {
     });
 
     // 6. Create the transaction (simulated payment)
-    const transaction = await Transaction.create({
-      booking: booking._id,
-      client: req.user.id,
-      freelancer: gig.freelancer,
-      gig: gig._id,
-      amount: price,
-      status: 'completed',
-      paymentMethod: 'simulated',
-      reference: Transaction.generateReference(),
-      processedAt: new Date(),
-    });
+    let transaction;
+    try {
+      transaction = await Transaction.create({
+        booking: booking._id,
+        client: req.user.id,
+        freelancer: gig.freelancer,
+        gig: gig._id,
+        amount: price,
+        status: 'completed',
+        paymentMethod: 'simulated',
+        reference: Transaction.generateReference(),
+        processedAt: new Date(),
+      });
+    } catch (error) {
+      // A booking must never exist without its payment record, so undo the booking and let the
+      // error handler send the error.
+      await Booking.deleteOne({ _id: booking._id });
+      throw error;
+    }
 
     // 7. Populate and return
     await booking.populate('gig', 'title category');
@@ -74,6 +82,7 @@ exports.createBooking = async (req, res, next) => {
       data: {
         booking,
         transaction: {
+          _id: transaction._id,
           reference: transaction.reference,
           amount: transaction.amount,
           currency: transaction.currency,
@@ -94,7 +103,7 @@ exports.createBooking = async (req, res, next) => {
  */
 exports.getBookings = async (req, res, next) => {
   try {
-    let filter = {};
+    const filter = {};
 
     if (req.user.role === 'client') {
       filter.client = req.user.id;

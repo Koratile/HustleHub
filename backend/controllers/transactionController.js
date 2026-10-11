@@ -7,7 +7,7 @@ const Transaction = require('../models/transactionModel');
  */
 exports.getTransactions = async (req, res, next) => {
   try {
-    let filter = {};
+    const filter = {};
 
     if (req.user.role === 'client') {
       filter.client = req.user.id;
@@ -72,43 +72,5 @@ exports.getTransaction = async (req, res, next) => {
   }
 };
 
-/**
- * @desc    Get income summary for a freelancer
- * @route   GET /api/v1/transactions/income
- * @access  Private (Freelancer only)
- * NOTE: Full income aggregation is Leago's responsibility.
- *       This is a placeholder that Leago will expand.
- */
-exports.getIncomeSummary = async (req, res, next) => {
-  try {
-    if (req.user.role !== 'freelancer' && req.user.role !== 'admin') {
-      return res.status(403).json({
-        success: false,
-        message: 'Only freelancers can view income',
-      });
-    }
-
-    const result = await Transaction.aggregate([
-      {
-        $match: {
-          freelancer: new (require('mongoose').Types.ObjectId)(req.user.id),
-          status: 'completed',
-        },
-      },
-      {
-        $group: {
-          _id: null,
-          totalEarned: { $sum: '$amount' },
-          transactionCount: { $sum: 1 },
-        },
-      },
-    ]);
-
-    res.status(200).json({
-      success: true,
-      data: result[0] || { totalEarned: 0, transactionCount: 0 },
-    });
-  } catch (error) {
-    next(error);
-  }
-};
+// The freelancer income summary (total, per gig and per month) is GET /api/v1/income/summary,
+// in incomeController.js.

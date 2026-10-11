@@ -2,7 +2,7 @@
 	"info": {
 		"_postman_id": "e8ec1960-c735-541a-ab82-5277331d9740",
 		"name": "HustleHub+ Part 2 - Income (Leago)",
-		"description": "Income summary tests. Needs the clientToken and freelancerToken variables, which Arlo's Setup folder fills in. To run this part on its own, paste tokens into the collection's Variables tab.",
+		"description": "Income summary tests. Uses freelancerToken and clientToken, which the Setup collection saves. To run this part on its own in Newman, run Setup first with --export-globals, then this file with -g (see Leago's guide, Step 8b).\n\nPostman rules for everyone (HustleHub+ Part 2)\n\n1. Save your part as one collection file in postman/parts: auth.postman_collection.json (Arlo: auth and admin), gigs.postman_collection.json (Atlegang), bookings.postman_collection.json (Khumo). Leago's parts are setup, income and security.\n2. Inside it, one folder per feature, each with two subfolders: Positive (things that should work) and Negative (things that must be refused).\n3. Name requests like: What it does (expected status), e.g. \"Client tries to create a gig (403)\".\n4. Every request tests the status code and something in the reply (the body or the headers).\n5. Use {{baseUrl}} in every URL. It defaults to https://localhost:5000.\n6. For logged-in requests use {{clientToken}}, {{client2Token}}, {{freelancerToken}}, {{freelancer2Token}} or {{adminToken}}. Run the Setup collection (setup.postman_collection.json) first: it registers test users and saves their tokens. Don't add these names to your own collection's Variables tab, or Postman uses your empty copy instead.\n7. Never save a real password or the admin password in a collection or environment.\n8. Use unique emails and usernames per run (for example add {{$timestamp}}), so the collection can run again without restarting the API.\n9. Put scripts on requests or folders, not on the collection itself.\n10. Postman settings: turn SSL certificate verification off (our local certificate is self-signed).",
 		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
 	},
 	"item": [
@@ -161,16 +161,6 @@
 		{
 			"key": "baseUrl",
 			"value": "https://localhost:5000",
-			"type": "string"
-		},
-		{
-			"key": "freelancerToken",
-			"value": "",
-			"type": "string"
-		},
-		{
-			"key": "clientToken",
-			"value": "",
 			"type": "string"
 		}
 	]

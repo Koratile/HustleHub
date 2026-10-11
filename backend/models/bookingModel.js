@@ -5,7 +5,7 @@ const bookingSchema = new mongoose.Schema(
         client: {
             type: mongoose.Schema.Types.ObjectId,
             ref: 'User',
-            required: [true, 'A nbooking must beloong to a client.'],
+            required: [true, 'A booking must belong to a client.'],
         },
         freelancer: {
             type: mongoose.Schema.Types.ObjectId,
@@ -57,15 +57,16 @@ bookingSchema.index({ gig: 1 });
 bookingSchema.index({ status: 1 });
 
 /**
- * Virtual: does this booking belong to a given user?
+ * Does this booking belong to a given user (as the client or the freelancer)?
+ * Works whether or not client and freelancer have been populated: a populated field is a whole
+ * user document, so its _id is compared instead of the document itself.
  */
+const idOf = (ref) => String(ref && ref._id ? ref._id : ref);
+
 bookingSchema.methods.belongsTo = function (userId) {
-  return (
-    this.client.toString() === userId.toString() ||
-    this.freelancer.toString() === userId.toString()
-  );
+  return idOf(this.client) === String(userId) || idOf(this.freelancer) === String(userId);
 };
 
-const Booking = mongoose.model('Booking', bookingSchema);
+const Booking = mongoose.models.Booking || mongoose.model('Booking', bookingSchema);
 
 module.exports = Booking;

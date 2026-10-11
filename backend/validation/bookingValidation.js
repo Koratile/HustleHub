@@ -1,13 +1,17 @@
-const { body, validationResult } = require('express-validator');
+const { body } = require('express-validator');
+const { handleValidationErrors } = require('../middleware/validation');
 
 /**
- * Validation rules for creating a booking
+ * Validation rules for creating a booking. Only these fields are read by the controller; a
+ * price or amount in the body is ignored because the price always comes from the gig in the
+ * database.
  */
 const validateBooking = [
   body('gigId')
     .trim()
     .notEmpty()
     .withMessage('Gig ID is required')
+    .bail()
     .isMongoId()
     .withMessage('Invalid Gig ID format'),
 
@@ -24,21 +28,8 @@ const validateBooking = [
     .withMessage('Scheduled date must be a valid date')
     .toDate(),
 
-  // Run the validation check
-  (req, res, next) => {
-    const errors = validationResult(req);
-    if (!errors.isEmpty()) {
-      return res.status(400).json({
-        success: false,
-        message: 'Validation failed.',
-        errors: errors.array().map((err) => ({
-          field: err.path,
-          message: err.msg,
-        })),
-      });
-    }
-    next();
-  },
+  // Same 422 reply shape as every other validation error in the API
+  handleValidationErrors,
 ];
 
 module.exports = { validateBooking };

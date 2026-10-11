@@ -34,8 +34,9 @@ exports.listUsers = async (req, res, next) => {
     else if (isActive === 'false') filter.isActive = false;
 
     if (search) {
-      // Cap length + escape metacharacters before building the regex
-      const safe = escapeRegex(search).slice(0, 100);
+      // Cut to 100 characters first, then escape, so the cut can never split an escape
+      // sequence (a trailing backslash would make new RegExp throw and the request fail)
+      const safe = escapeRegex(String(search).slice(0, 100));
       const pattern = new RegExp(safe, 'i');
       filter.$or = [{ username: pattern }, { email: pattern }];
     }

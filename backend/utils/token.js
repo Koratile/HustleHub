@@ -34,7 +34,7 @@ function generateToken(user) {
 
   const options = {
     algorithm: JWT_ALGORITHM,
-    expiresIn: jwtConfig.expiresIn || '7d',
+    expiresIn: jwtConfig.expiresIn || '1h',
     subject: String(userId),
   };
 

@@ -1,23 +1,14 @@
 const express = require('express');
-const router = express.Router();
-const {
-  getTransactions,
-  getTransaction,
-  getIncomeSummary,
-} = require('../controllers/transactionController');
+const { getTransactions, getTransaction } = require('../controllers/transactionController');
 const authMiddleware = require('../middleware/authMiddleware');
-const { authorize } = require('../middleware/authMiddleware');
 
-// All transaction routes require authentication
+const router = express.Router();
+
+// All transaction routes require authentication. Each user only gets their own transactions:
+// a client sees what they paid, a freelancer what they earned, the admin sees everything.
 router.use(authMiddleware);
 
-// Income summary (freelancer/admin only) - must come BEFORE /:id
-router.get('/income', authorize('freelancer', 'admin'), getIncomeSummary);
-
-// Get all transactions (filtered by role)
 router.get('/', getTransactions);
-
-// Get single transaction (owner or admin)
 router.get('/:id', getTransaction);
 
 module.exports = router;

@@ -1,5 +1,11 @@
 const request = require('supertest');
 
+// Login looks the user up in MongoDB. The User model is swapped for a stand-in so the test needs
+// no database: nobody has this email, so every attempt is a normal 401 until the limit kicks in.
+jest.mock('../models/userModel', () => ({
+  findOne: jest.fn(() => ({ select: jest.fn().mockResolvedValue(null) })),
+}));
+
 describe('authentication rate limiting', () => {
   let app;
 
@@ -24,24 +30,15 @@ describe('authentication rate limiting', () => {
 
   test('returns 429 after the configured number of login attempts', async () => {
     const credentials = {
-      username: 'unknown-user',
+      email: 'nobody@example.com',
       password: 'SecurePass!2026',
     };
 
-    await request(app)
-      .post('/api/v1/auth/login')
-      .send(credentials)
-      .expect(401);
+    await request(app).post('/api/v1/auth/login').send(credentials).expect(401);
 
-    await request(app)
-      .post('/api/v1/auth/login')
-      .send(credentials)
-      .expect(401);
+    await request(app).post('/api/v1/auth/login').send(credentials).expect(401);
 
-    const limited = await request(app)
-      .post('/api/v1/auth/login')
-      .send(credentials)
-      .expect(429);
+    const limited = await request(app).post('/api/v1/auth/login').send(credentials).expect(429);
 
     expect(limited.body).toEqual({
       success: false,

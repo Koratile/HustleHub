@@ -9,12 +9,12 @@ const {
 const authMiddleware = require('../middleware/authMiddleware');
 const { authorize } = require('../middleware/authMiddleware');
 const { validateBooking } = require('../validation/bookingValidation');
-const { bookingLimiter } = require('../middleware/rateLimiter');
 
 // All booking routes require authentication
 router.use(authMiddleware);
 
-// Client-only: create a booking (rate limited to prevent booking spam)
+// Client-only: create a booking. The booking rate limit (10 per 15 minutes) is applied to
+// POST /api/v1/bookings in app.js, before this router runs.
 router.post(
     '/',
     authorize('client'),

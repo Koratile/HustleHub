@@ -42,6 +42,7 @@ export default function LoginPage() {
   return (
     <div className="page page-narrow">
       <h1>Log in</h1>
+      {location.state?.justRegistered && <Alert type="success">Account created. You can log in now.</Alert>}
       {notice && <Alert type="info">{notice}</Alert>}
       <Alert>{error}</Alert>
       <form onSubmit={handleSubmit} noValidate>
