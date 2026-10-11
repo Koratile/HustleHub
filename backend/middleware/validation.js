@@ -4,7 +4,7 @@ const {
   emailRules,
   roleRules,
   passwordRules,
-  loginUsernameRules,
+  loginEmailRules,
   loginPasswordRules,
 } = require('../validation/validationSchemas');
 
@@ -20,6 +20,7 @@ const handleValidationErrors = (req, res, next) => {
   return res.status(422).json({
     success: false,
     message: 'Validation failed.',
+    error: { code: 'VALIDATION_FAILED' },
     errors: errors.array().map((error) => ({
       field: error.path,
       message: error.msg,
@@ -29,6 +30,6 @@ const handleValidationErrors = (req, res, next) => {
 
 const validateRegister = [usernameRules, emailRules, passwordRules, roleRules, handleValidationErrors];
 
-const validateLogin = [loginUsernameRules, loginPasswordRules, handleValidationErrors];
+const validateLogin = [loginEmailRules, loginPasswordRules, handleValidationErrors];
 
 module.exports = { validateRegister, validateLogin, handleValidationErrors };

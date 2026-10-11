@@ -28,4 +28,19 @@ const authLimiter = rateLimit({
   },
 });
 
-module.exports = { limiter, authLimiter };
+/**
+ * Booking rate limiter (NEW for Part 2)
+ * Prevents booking spam
+ */
+const bookingLimiter = rateLimit({
+  windowMs: parseInt(process.env.BOOKING_RATE_LIMIT_WINDOW_MS) || 15 * 60 * 1000, // 15 minutes
+  max: parseInt(process.env.BOOKING_RATE_LIMIT_MAX_REQUESTS) || 10, // Limit to 10 bookings
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    success: false,
+    message: 'Too many bookings created. Please try again later.',
+  },
+});
+
+module.exports = { limiter, authLimiter, bookingLimiter };

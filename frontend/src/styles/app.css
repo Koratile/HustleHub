@@ -310,3 +310,187 @@ td.amount {
     padding: 16px;
   }
 }
+
+/* Teammates' pages (Register, Admin, BookGig, Bookings) use their own class names. These rules
+   give them the same look as the rest of the app. */
+.auth-page,
+.book-gig,
+.bookings-page,
+.admin-page,
+.confirmation {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 24px;
+}
+
+.auth-page {
+  max-width: 440px;
+  margin: 0 auto;
+}
+
+.auth-page h1,
+.book-gig h1,
+.bookings-page h1,
+.admin-page h1 {
+  margin-top: 0;
+}
+
+.form-group {
+  margin-bottom: 16px;
+}
+
+.form-group label {
+  display: block;
+  margin-bottom: 4px;
+  font-weight: 600;
+}
+
+.form-group input,
+.form-group select,
+.form-group textarea,
+.search-input {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  font: inherit;
+  background: #ffffff;
+}
+
+.search-input {
+  margin-bottom: 16px;
+}
+
+.form-group small {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted);
+}
+
+.auth-page button,
+.book-gig button,
+.booking-card button,
+.admin-page button,
+.confirmation button {
+  padding: 8px 16px;
+  border: 1px solid var(--primary);
+  border-radius: var(--radius);
+  background: var(--primary);
+  color: #ffffff;
+  font: inherit;
+  cursor: pointer;
+}
+
+.auth-page button:disabled,
+.book-gig button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.error {
+  padding: 12px 16px;
+  margin-bottom: 16px;
+  border-radius: var(--radius);
+  background: var(--error-light);
+  color: var(--error);
+}
+
+.loading,
+.empty {
+  color: var(--muted);
+}
+
+.gig-summary,
+.transaction-details {
+  padding: 16px;
+  margin-bottom: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--background);
+}
+
+.bookings-list {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.booking-card {
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.booking-card h3 {
+  margin-top: 0;
+}
+
+.badge-active,
+.badge-inactive {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 0.85rem;
+}
+
+.badge-active {
+  background: var(--success-light);
+  color: var(--success);
+}
+
+.badge-inactive {
+  background: var(--error-light);
+  color: var(--error);
+}
+
+/* Gig cards (browse and My gigs) */
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: flex-end;
+  margin-bottom: 16px;
+}
+
+.toolbar .form-field {
+  flex: 1 1 200px;
+  margin-bottom: 0;
+}
+
+.gig-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 16px;
+}
+
+.gig-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.gig-card h2 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.gig-meta {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.gig-price {
+  font-weight: 700;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: auto;
+}

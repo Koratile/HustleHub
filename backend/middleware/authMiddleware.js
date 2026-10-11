@@ -35,7 +35,7 @@ async function authMiddleware(req, res, next) {
     const payload = verifyToken(token);
 
     // Fetch user from DB to check current state
-    const user = await User.findById(payload.sub).select('+password');
+    const user = await User.findById(payload.sub);
     if (!user) {
       return sendAuthError(
         res,

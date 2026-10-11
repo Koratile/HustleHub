@@ -9,8 +9,8 @@ const usernameRules = body('username')
   .trim()
   .isLength({ min: 3, max: 30 })
     .withMessage('Username must be between 3 and 30 characters.')
-  .matches(/^[a-zA-Z0-9._-]+$/)
-    .withMessage('Username may only contain letters, numbers, full stops, underscores and hyphens.');
+  .matches(/^[a-zA-Z0-9_]+$/)
+    .withMessage('Username may only contain letters, numbers and underscores.');
 
 const emailRules = body('email')
   .exists({ checkFalsy: true }).withMessage('Email is required.').bail()

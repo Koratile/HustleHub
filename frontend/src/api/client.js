@@ -83,8 +83,9 @@ async function request(method, path, body, options = {}) {
   }
 
   // Our API wraps results as { success: true, data: ... }. If a route returns a plain body
-  // instead, the whole body is passed back unchanged.
-  if (payload && typeof payload === 'object' && 'data' in payload) return payload.data;
+  // instead, the whole body is passed back unchanged. { raw: true } always returns the whole
+  // body (api.js uses it for the pages written in the axios style).
+  if (!options.raw && payload && typeof payload === 'object' && 'data' in payload) return payload.data;
   return payload;
 }
 
