@@ -5,8 +5,8 @@ if (!secret || secret.length < 32) {
 }
 
 module.exports = {
-  secret,
-  expiresIn: process.env.JWT_EXPIRES_IN || '1h',
+  secret: process.env.JWT_SECRET,
+  expiresIn: process.env.JWT_EXPIRES_IN || '7d',
   issuer: process.env.JWT_ISSUER || 'hustlehub-plus',
   audience: process.env.JWT_AUDIENCE || 'hustlehub-plus-api',
 };

@@ -1,38 +1,41 @@
-const { randomUUID } = require('node:crypto');
-const { users } = require('../models/userModel');
+const User = require('../models/userModel');
 const { hashPassword, verifyPassword } = require('../utils/password');
 const { generateToken } = require('../utils/token');
 
-// Normalize helper
-const normalize = (str) => str.toLowerCase();
-
 exports.register = async (req, res, next) => {
   try {
-    const { username, password, role = 'client' } = req.body;
-
-    // Case-insensitive duplicate check
-    if (users.some((user) => normalize(user.username) === normalize(username))) {
-      return res.status(409).json({ message: 'Username already exists' });
-    }
+    const { username, password, email, role = 'client' } = req.body;
 
     if (!['client', 'freelancer'].includes(role)) {
       return res.status(422).json({ message: 'Role must be client or freelancer' });
     }
 
+    const existing = await User.findOne({
+      $or: [
+        { username: username.toLowerCase() },
+        { email: email.toLowerCase() },
+      ],
+    });
+    if (existing) {
+      return res.status(409).json({ message: 'Username or email already exists' });
+    }
+
+    // password.js hashes; the schema has no pre-save hook, so hash here.
     const hashedPassword = await hashPassword(password);
 
-    users.push({
-      id: randomUUID(),
-      username: normalize(username),
+    const user = await User.create({
+      username: username.toLowerCase(),
       usernameDisplay: username,
+      email: email.toLowerCase(),
       password: hashedPassword,
       role,
     });
 
-    return res.status(201).json({ message: 'User registered successfully' });
+    return res.status(201).json({
+      message: 'User registered successfully',
+      data: user.toSafeJSON(),
+    });
   } catch (error) {
-    // Express 4 does not forward rejected promises to error middleware on its
-    // own, so async failures are handed to the centralised handler explicitly.
     return next(error);
   }
 };
@@ -41,12 +44,19 @@ exports.login = async (req, res, next) => {
   try {
     const { username, password } = req.body;
 
-    // Case-insensitive lookup
-    const user = users.find((u) => normalize(u.username) === normalize(username));
+    // password has `select: false` on the schema
+    const user = await User.findOne({ username: username.toLowerCase() }).select('+password');
     if (!user) return res.status(401).json({ message: 'Invalid credentials' });
+
+    if (!user.isActive) {
+      return res.status(403).json({ message: 'Account is deactivated' });
+    }
 
     const match = await verifyPassword(password, user.password);
     if (!match) return res.status(401).json({ message: 'Invalid credentials' });
+
+    user.lastLogin = new Date();
+    await user.save({ validateBeforeSave: false });
 
     const token = generateToken(user);
     return res.json({ token });
@@ -55,6 +65,30 @@ exports.login = async (req, res, next) => {
   }
 };
 
+exports.getMe = async (req, res, next) => {
+  try {
+    // authMiddleware reshapes req.user, so `id` is correct here
+    const user = await User.findById(req.user.id);
+    if (!user) return res.status(404).json({ message: 'User not found' });
+    return res.json({ data: user.toSafeJSON() });
+  } catch (error) {
+    return next(error);
+  }
+};
+
+exports.logout = async (req, res, next) => {
+  try {
+    // Bump tokenVersion — authMiddleware compares it to the JWT claim
+    // on every request, so this immediately invalidates outstanding tokens.
+    await User.findByIdAndUpdate(req.user.id, { $inc: { tokenVersion: 1 } });
+    return res.json({ message: 'Logged out' });
+  } catch (error) {
+    return next(error);
+  }
+};
+
 exports.protectedRoute = (req, res) => {
-  res.json({ message: `Hello ${req.user.usernameDisplay || req.user.username}, you accessed a protected route!` });
+  res.json({
+    message: `Hello ${req.user.usernameDisplay || req.user.username}, you accessed a protected route!`,
+  });
 };

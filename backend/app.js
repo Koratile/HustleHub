@@ -6,6 +6,7 @@ const helmet = require('helmet');
 const morgan = require('morgan');
 const path = require('path');
 const authRoutes = require('./routes/authRoutes');
+const adminRoutes = require('./routes/adminRoutes');
 const { errorHandler } = require('./middleware/errorHandler');
 const { limiter, authLimiter } = require('./middleware/rateLimiter');
 const { requestLogger } = require('./middleware/logger');
@@ -78,6 +79,7 @@ app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 
 // Api Routes
 app.use('/api/v1/auth', authRoutes);
+app.use('/api/v1/admin', adminRoutes);
 
 // Health check
 app.get('/api/health', (req, res) => {

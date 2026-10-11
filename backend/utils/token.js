@@ -9,36 +9,44 @@ function ensureJwtConfig() {
   }
 }
 
+ // Generate a signed JWT for the given user.
+ // Accepts both Mongoose documents (_id) and plain objects (id).
+
 function generateToken(user) {
   ensureJwtConfig();
 
-  // Support both MongoDB (_id) and in-memeory (id) user objects
-  const userId = user._id || user.id;
-
-  if (!user || (!user.id && !user.username)) {
-    throw new TypeError('A user id or username is required to generate a token.');
+  if (!user) {
+    throw new TypeError('Cannot generate a token without a user object.');
   }
 
-  const payload = {};
-  if (user.username) payload.username = user.username;
-  if (user.role) payload.role = user.role;
+  // Mongoose documents expose `_id`; in-memory objects use `id`.
+  const userId = user._id || user.id;
 
-  // tokenVersion for logout invalidation
-  payload.tokenVersion = user.tokenVersion || 0;
+  if (!userId) {
+    throw new TypeError('Cannot generate a token without a user id.');
+  }
+
+  const payload = {
+    username: user.username,
+    role: user.role,
+    tokenVersion: user.tokenVersion || 0,
+  };
 
   const options = {
     algorithm: JWT_ALGORITHM,
-    expiresIn: jwtConfig.expiresIn || '1h',
+    expiresIn: jwtConfig.expiresIn || '7d',
+    subject: String(userId),
   };
 
-  // The rubric expects the user ID in the JWT. The username fallback keeps
-  // this utility compatible until the shared user model supplies IDs.
-  if (user.id) options.subject = String(user.id);
   if (jwtConfig.issuer) options.issuer = jwtConfig.issuer;
   if (jwtConfig.audience) options.audience = jwtConfig.audience;
 
   return jwt.sign(payload, jwtConfig.secret, options);
 }
+
+
+ // Verify a JWT and return its decoded payload.
+ // Throws if the token is invalid, expired, or fails issuer/audience checks.
 
 function verifyToken(token) {
   ensureJwtConfig();
@@ -46,6 +54,7 @@ function verifyToken(token) {
   const options = {
     algorithms: [JWT_ALGORITHM],
   };
+
   if (jwtConfig.issuer) options.issuer = jwtConfig.issuer;
   if (jwtConfig.audience) options.audience = jwtConfig.audience;
 
