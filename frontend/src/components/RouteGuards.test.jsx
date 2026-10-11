@@ -35,3 +35,12 @@ describe('page protection', () => {
     expect(await screen.findByRole('heading', { name: 'Access denied' })).toBeInTheDocument();
   });
 });
+
+describe('unknown addresses', () => {
+  it('shows "Page not found" with a way back to the gigs', async () => {
+    mockApi({});
+    renderApp('/this-page-does-not-exist');
+    expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Back to gigs' })).toHaveAttribute('href', '/gigs');
+  });
+});
