@@ -1,8 +1,20 @@
 const express = require('express');
 const router = express.Router();
-const { listUsers, getUser, deactivateUser, activeUser,} =require('../controllers/adminController');
+const { listUsers, getUser, deactivateUser, activateUser } = require('../controllers/adminController');
 const authMiddleware = require('../middleware/authMiddleware');
 const { authorize } = require('../middleware/authMiddleware');
+
+// Fail fast if a handler name doesn't match the controller export
+[
+  ['listUsers', listUsers],
+  ['getUser', getUser],
+  ['deactivateUser', deactivateUser],
+  ['activateUser', activateUser],
+].forEach(([name, fn]) => {
+  if (typeof fn !== 'function') {
+    throw new Error(`adminRoutes: handler "${name}" is not a function — check the controller export name`);
+  }
+});
 
 // Every admin route requires auth + admin role
 router.use(authMiddleware);

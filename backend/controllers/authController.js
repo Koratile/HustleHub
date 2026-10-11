@@ -58,3 +58,26 @@ exports.login = async (req, res, next) => {
 exports.protectedRoute = (req, res) => {
   res.json({ message: `Hello ${req.user.usernameDisplay || req.user.username}, you accessed a protected route!` });
 };
+
+// @desc    Get the currently logged-in user's info
+// @route   GET /api/v1/auth/me
+// @access  Private (any logged-in user)
+exports.getMe = (req, res) => {
+  // req.user is set by authMiddleware from the JWT payload
+  const user = users.find((u) => u.id === req.user.id);
+  if (!user) {
+    return res.status(404).json({ message: 'User not found' });
+  }
+  return res.json({
+    id: user.id,
+    username: user.username,
+    usernameDisplay: user.usernameDisplay,
+    role: user.role,
+  });
+};
+
+exports.logout = (req, res) => {
+  // Stateless JWT — nothing to invalidate server-side unless you add a
+  // token blacklist or bump a tokenVersion. Client just drops the token.
+  return res.json({ message: 'Logged out' });
+};
