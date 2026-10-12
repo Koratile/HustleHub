@@ -1,6 +1,8 @@
 # HustleHub+
 
-HustleHub+ is a secure freelance marketplace built on the MERN stack (MongoDB, Express, React and Node.js) for the INSY7314 / APDS7311 Portfolio of Evidence.
+> **Part 2 video demonstration:** <https://youtu.be/i2YO5C0L46U>
+
+HustleHub+ is a secure freelance marketplace built on the MERN stack (MongoDB, Express, React and Node.js) for the Portfolio of Evidence of INSY7314 (Information Systems 3D) and APDS7311 (Application Development Security).
 
 This README covers **Part 2: Secure Stack**. Part 2 turns the Part 1 authentication API into a working full-stack application with a database, a React frontend, gigs, bookings, payment records and income tracking. Security is applied on every route, not only on login.
 
@@ -8,14 +10,14 @@ This README covers **Part 2: Secure Stack**. Part 2 turns the Part 1 authenticat
 
 ## Group Members
 
-<!-- TEAMMATE (everyone): check that your row describes what you built in Part 2. Delete this comment when done. -->
-
 | Name | Student Number | GitHub | Part 2 responsibility |
 | --- | --- | --- | --- |
-| Arlo Staples | ST10404431 | `StaplesArlo` | Registration, login and administration: MongoDB user accounts, admin seeding, user management, the Register and Admin pages, and the auth and admin Postman tests |
-| Atlegang Seboge | ST10443510 | `seboge-Atlegang` | Gigs: the Gig model, create, update and delete with owner checks, browsing and search, text sanitising, soft delete, the gig pages and Postman tests, and the demonstration video |
-| Khumo Machoga | ST10396677 | `MachogaKhumo` | Bookings and security middleware: the MongoDB connection, the Booking and Transaction models, booking with a simulated payment, rate limiting, Helmet and the CSP, the booking pages and Postman tests |
-| Mamaphale Tema (Leago) | ST10443515 | `Tema-Mamaphale` | Frontend foundation and testing: the React app, API client, login state, route guards, navigation and styling, the MongoDB error handler, the income summary, the Income and Payments pages, the frontend tests, the combined Postman collection and Newman report, and this README |
+| Arlo Staples | ST10404431 | `StaplesArlo` | Registration, login and administration: MongoDB user accounts, registration with duplicate email and username checks, login, logout and `/auth/me`, the seeded admin account, user management, the Register and Admin pages, and the auth and admin Postman tests |
+| Atlegang Seboge | ST10443510 | `seboge-Atlegang` | Gigs: the Gig model, the gig API with owner checks, browsing and search, validation and text sanitising, soft delete, the gig Jest and Postman tests, and the demonstration video |
+| Khumo Machoga | ST10396677 | `MachogaKhumo` | Bookings, payments and security middleware: the MongoDB connection and its test script, the Booking and Transaction models, booking with a simulated payment, cancelling with a refund, role-scoped booking and payment views, rate limiting, Helmet and the CSP, the booking pages, and the booking Postman tests |
+| Mamaphale Tema (Leago) | ST10443515 | `Tema-Mamaphale` | Frontend foundation, income, testing and integration: the React app, API client, login state, route guards, navigation and styling, the MongoDB error handler, the income summary, the gig pages, the Income and Payments pages, most of the frontend tests, joining everyone's branches into one working app (pull request #18), the combined Postman collection and Newman report, and this README |
+
+Each member's part is described in more detail under [Team Contributions](#team-contributions).
 
 ---
 
@@ -25,19 +27,23 @@ This README covers **Part 2: Secure Stack**. Part 2 turns the Part 1 authenticat
 * [Video Demonstration](#video-demonstration)
 * [Features](#features)
 * [What Changed Since Part 1](#what-changed-since-part-1)
+  * [Responding to the Part 1 Feedback](#responding-to-the-part-1-feedback)
+* [Team Contributions](#team-contributions)
 * [Technologies Used](#technologies-used)
 * [Project Structure](#project-structure)
 * [System Architecture](#system-architecture)
 * [Data Model](#data-model)
-* [Data Flow Diagrams](#data-flow-diagrams)
+* [Data Flow Diagrams](#data-flow-diagrams): [Registration](#registration), [Login](#login), [Booking](#booking-a-gig-and-recording-the-transaction) and [Income](#income-summary)
 * [Roles and Access Control](#roles-and-access-control)
 * [API Endpoints](#api-endpoints)
 * [Security Measures](#security-measures)
+  * [Threats, Mitigations and Remaining Risk](#threats-mitigations-and-remaining-risk)
 * [Running the Application](#running-the-application)
-* [Testing](#testing)
+* [Testing](#testing): [Backend](#backend-tests-jest), [Frontend](#frontend-tests-vitest-and-testing-library), [API (Postman and Newman)](#api-tests-postman-and-newman) and [Test Evidence](#test-evidence)
 * [Screenshots](#screenshots)
 * [Troubleshooting](#troubleshooting)
 * [Known Limitations](#known-limitations)
+* [AI Declaration](#ai-declaration)
 * [References](#references)
 
 ---
@@ -60,19 +66,16 @@ Part 2 adds the **M** and the **R** of MERN to the Part 1 API. Users, gigs, book
 
 ## Video Demonstration
 
-<!-- TEAMMATE (Atlegang): replace VIDEO_LINK_HERE with the Part 2 video link and adjust the list below if the video shows something different. Delete this comment when done. -->
+**Part 2:** <https://youtu.be/i2YO5C0L46U>
 
-**Part 2:** [Watch the HustleHub+ Part 2 demonstration](VIDEO_LINK_HERE)
+The video follows one gig from listing to payment:
 
-The video shows the complete application flow:
+1. A freelancer logs in, opens **My gigs** and creates a gig.
+2. The new gig appears on the browse page, and the freelancer opens it and edits it.
+3. A client searches for the gig, books it and receives the confirmation with its transaction reference.
+4. The client's booking and recorded payment, and the same booking on the freelancer's side.
 
-1. Registering a freelancer and a client, and logging in.
-2. The freelancer creating a gig.
-3. The client finding the gig, booking it and receiving the confirmation with its transaction reference.
-4. The booking and the recorded payment on the client's and the freelancer's pages.
-5. The freelancer's income summary.
-
-**Part 1:** [Watch the HustleHub+ backend demonstration](https://www.youtube.com/watch?v=tyIrBvnCqpY) (registration, login and the JWT-protected route).
+**Part 1:** <https://www.youtube.com/watch?v=tyIrBvnCqpY> (registration, login and the JWT-protected route).
 
 ---
 
@@ -105,12 +108,14 @@ The video shows the complete application flow:
 
 ### Security at a glance
 
-* HTTPS with HSTS, Helmet security headers and a strict same-origin Content Security Policy.
-* A valid JWT on every route except registration, login and the health check, with the user and role loaded from the database on each request.
-* Role checks on every route that only some roles may use, ownership checks on every gig, booking and payment, and lists filtered to the user's own records.
-* Allow-list validation, removal of MongoDB operators, HTML stripping and protection against parameter pollution.
-* Rate limits on the whole API, on login and registration, and on booking.
-* One central error handler that never returns stack traces or the values that were submitted.
+* [HTTPS with HSTS](#https-and-hsts), Helmet security headers and a strict same-origin [Content Security Policy](#security-headers-and-content-security-policy).
+* A [valid JWT](#json-web-tokens-and-sessions) on every route except registration, login and the health check, with the user and role loaded from the database on each request.
+* [Role checks](#roles-and-access-control) on every route that only some roles may use, ownership checks on every gig, booking and payment, and lists filtered to the user's own records.
+* [Allow-list validation](#input-validation), and [removal of MongoDB operators, HTML stripping and protection against parameter pollution](#sanitisation-and-injection-prevention).
+* [Rate limits](#rate-limiting) on the whole API, on login and registration, and on booking.
+* One central [error handler](#error-handling) that never returns stack traces or the values that were submitted.
+
+Each control reduces a risk rather than removing it. The risk that remains for each one is listed under [Threats, Mitigations and Remaining Risk](#threats-mitigations-and-remaining-risk) and [Known Limitations](#known-limitations).
 
 ---
 
@@ -120,7 +125,7 @@ The video shows the complete application flow:
 | --- | --- | --- |
 | Data storage | In-memory array, emptied on every restart | MongoDB Atlas through Mongoose models for users, gigs, bookings and transactions |
 | Registration | Username and password | Username, **email** and password. A taken email or username returns `409` |
-| Login | Username and password. Response timing showed whether a username existed | Email and password. Unknown emails get the same `401` and still run a bcrypt comparison against a dummy hash, so timing no longer reveals accounts |
+| Login | Username and password. Response timing could show whether a username existed | Email and password. Unknown emails get the same `401`, and a bcrypt comparison against a dummy hash reduces the timing difference that could show whether an account exists |
 | Sessions | Seven-day token in the example configuration and no logout | One-hour token, `GET /auth/me`, and a logout that revokes every older token through `tokenVersion` |
 | Authorisation | Role stored in the token but never used | Role checks on every route that only some roles may use, ownership checks on records, and the role read from the database on each request |
 | Marketplace | Not implemented | Gigs (create, read, update, soft delete, search), bookings with a simulated payment, transactions, income summary and admin user management |
@@ -135,6 +140,74 @@ The video shows the complete application flow:
 | API tests | 23 requests and 95 assertions | 79 requests and 169 assertions, run with Newman and saved as an HTML report |
 | Frontend tests | None | 41 Vitest tests in 11 files |
 | Dependencies | Three moderate `npm audit` advisories (`qs`) | `npm audit --omit=dev` reports no vulnerabilities in the packages the API runs with |
+
+### Responding to the Part 1 Feedback
+
+| Part 1 feedback | What Part 2 does | Where to find it |
+| --- | --- | --- |
+| The overview needed more detail | Describes the system, its three roles and every feature by role, and compares each area with Part 1 | [About HustleHub+](#about-hustlehub), [Features](#features) |
+| Registration and login needed data flow diagrams with step-by-step explanations | Adds a context diagram and diagrams for registration, login, booking and income, each followed by numbered steps | [Data Flow Diagrams](#data-flow-diagrams) |
+| The architecture, risks, mitigations and reasons for each choice needed more depth | Adds an architecture diagram with trust zones, the job of each component, the alternatives weighed for each design decision, and a threat table mapped to the OWASP Top 10 | [System Architecture](#system-architecture), [Threats, Mitigations and Remaining Risk](#threats-mitigations-and-remaining-risk) |
+| Registration needed to handle duplicate emails | Every account now has an email, and a taken email or username is refused with `409` | [Registration](#registration) |
+| The Postman collection needed enough positive and negative tests | 79 requests in 11 folders, each split into positive and negative tests, with 169 assertions run by Newman | [API Tests (Postman and Newman)](#api-tests-postman-and-newman) |
+
+---
+
+## Team Contributions
+
+Each member owned one part of the system from the database to the screen, and the parts were joined in [pull request #18](https://github.com/EMGPRS/insy7314-2026-insy7314-poe-classroom-staplesarlo/pull/18). The sections below summarise each part, and the links lead to the full detail.
+
+### Arlo Staples: Accounts and Administration
+
+Arlo moved user accounts out of the Part 1 in-memory array and into MongoDB, and built everything an account needs, from registration to an administrator switching an account off.
+
+* **User model** (`models/userModel.js`): a unique, lower-cased email and username, a role limited to `client`, `freelancer` or `admin`, an active flag, a token version, and a password hash that queries never return unless it is asked for.
+* **Registration and login** (`controllers/authController.js`, `routes/authRoutes.js`): a taken email or username is refused with `409`, the role allow-list means nobody can register as an administrator, and an unknown email and a wrong password get the same `401`. `GET /auth/me` returns the logged-in user, and logout revokes every token the user already holds.
+* **The administrator account** (`scripts/seedAdmin.js`): created from `ADMIN_USERNAME`, `ADMIN_EMAIL` and `ADMIN_PASSWORD` in `.env`, never through the public API.
+* **User management** (`controllers/adminController.js`, `routes/adminRoutes.js`): the administrator lists, filters and searches users, and deactivates or reactivates accounts, but cannot deactivate their own.
+* **Pages and tests:** the Register and Admin pages (`pages/Register.jsx`, `pages/Admin.jsx`), Vitest tests for the Register and Login forms, and the auth and admin Postman tests.
+
+Details: the [Registration](#registration) and [Login](#login) data flows, the [Authentication](#authentication) and [Administration](#administration) endpoints, and Figures [1](#figure-1-registration) and [9](#figure-9-administrator-user-management).
+
+### Atlegang Seboge: Gigs
+
+Atlegang built the gig catalogue that the rest of the marketplace depends on, and recorded the demonstration video.
+
+* **Gig model** (`models/gigModel.js`): limits on every field, the owner stored as a reference to the user, `isActive` and `deletedAt` for soft delete, and indexes for browsing, each freelancer's list and text search.
+* **Gig API** (`controllers/gigController.js`, `routes/gigRoutes.js`): browsing with search, category and price filters and pages of results, **My gigs**, creating a gig with the owner taken from the token, and updating or deleting only after the owner check, which answers `403 NOT_GIG_OWNER` to anyone else (see the [example](#example-requests)).
+* **Validation and sanitising** (`validation/gigValidation.js`, `utils/sanitizeText.js`): allow-listed fields and limits, HTML and script blocks removed before validation and again by the schema, and search text escaped before it reaches a regular expression.
+* **Soft delete:** a deleted gig is hidden from browsing but stays in the database, so bookings and payments still point to it.
+* **Tests and video:** 8 Jest tests (`tests/gigController.test.js`, `tests/gigValidation.test.js`), the gig Postman tests, and the [demonstration video](#video-demonstration).
+
+Details: the [Gigs](#gigs) endpoints, [Permissions by Role](#permissions-by-role), [Input Validation](#input-validation), [Sanitisation and Injection Prevention](#sanitisation-and-injection-prevention), and Figures [2](#figure-2-a-freelancers-new-gig) and [3](#figure-3-browsing-and-searching-gigs).
+
+### Khumo Machoga: Bookings, Payments and Security Middleware
+
+Khumo built what happens when a client books a gig, and most of the security that wraps every request.
+
+* **Database connection** (`config/db.js`): the server connects before it accepts any request, and `scripts/test-connection.js` (`npm run test:db`) tests a connection string on its own, with the password masked.
+* **Booking and Transaction models** (`models/bookingModel.js`, `models/transactionModel.js`): a booking keeps its own copy of the gig's title and price, so a later price change, say from R500 to R650, never changes what an earlier client paid. Each booking has exactly one transaction, enforced by a unique index, with a reference such as `TXN-MGKZ3Q1A-8F2KQ1`.
+* **Booking with a simulated payment** (`controllers/bookingController.js`, `routes/bookingRoutes.js`, `validation/bookingValidation.js`): only clients can book, the price comes from the database, a deleted gig cannot be booked, and the payment is recorded together with the booking. A client can cancel their own booking, and its payment then becomes `refunded`.
+* **Role-scoped bookings and payments** (`controllers/transactionController.js`, `routes/transactionRoutes.js`): clients see what they paid, freelancers what they received, and the administrator everything. Opening someone else's booking or payment returns `403`.
+* **Security middleware** (`middleware/rateLimiter.js`, `app.js`): the general, authentication and booking rate limits, Helmet with the Content Security Policy and HSTS, and `express-mongo-sanitize`, `xss-clean` and `hpp`.
+* **Pages and tests:** the Book this gig and My Bookings pages (`pages/BookGig.jsx`, `pages/Bookings.jsx`), a Vitest test for the booking page (`pages/__tests__/BookGig.test.jsx`), and the booking Postman tests.
+
+Details: the [booking data flow](#booking-a-gig-and-recording-the-transaction), the [Bookings](#bookings) and [Transactions and Income](#transactions-and-income) endpoints, [Rate Limiting](#rate-limiting), [Security Headers and Content Security Policy](#security-headers-and-content-security-policy), and Figures [4](#figure-4-booking-confirmed) to [6](#figure-6-the-clients-payments).
+
+### Mamaphale Tema (Leago): Frontend Foundation, Income, Testing and Integration
+
+Leago built the shared frontend that every page runs on, the income feature and most of the frontend tests, joined everyone's branches into one working application, and compiled this README.
+
+* **React foundation** (`frontend/src`): the Vite setup with HTTPS and the API proxy, routing, the layout and role-based navigation (`components/NavBar.jsx`), the route guards (`components/ProtectedRoute.jsx`, `components/RoleRoute.jsx`), shared form and message components, and the styling (`styles/app.css`).
+* **API client and login state** (`api/client.js`, `context/AuthContext.jsx`): the one place the app calls the API, which adds the token and reads errors safely, plus an axios-style adapter (`api/api.js`) so every teammate's page could use it unchanged. The token lives in memory with a copy in `sessionStorage`, never in `localStorage`, and a page refresh restores the user through `GET /auth/me`.
+* **MongoDB error handler** (`middleware/errorHandler.js`): a malformed ID becomes `400 INVALID_ID`, a schema failure `422` without the submitted values, a duplicate `409`, an oversized body `413`, and anything unexpected a general `500`, with the details kept in the server log.
+* **Income** (`GET /api/v1/income/summary`, `controllers/incomeController.js`, `routes/incomeRoutes.js`): the freelancer's total, per-gig and per-month earnings, worked out from their completed transactions only and always for the user in the token.
+* **Pages:** the Income and Payments pages (`pages/IncomePage.jsx`, `pages/TransactionsPage.jsx`) and the gig pages (`GigListPage`, `GigDetailPage`, `MyGigsPage` and `GigFormPage`).
+* **Testing:** the Vitest setup and 8 of the 11 frontend test files (the API client, navigation, route guards, login page, gig pages, income, payments and formatting), the error handler and income Jest tests, the setup, income and security Postman folders, `postman/combine-parts.js`, and the Newman run and its HTML report.
+* **Integration:** joined everyone's branches into one application that runs end to end in [pull request #18](https://github.com/EMGPRS/insy7314-2026-insy7314-poe-classroom-staplesarlo/pull/18), and fixed what stopped them working together. The pull request lists each fix.
+* **Documentation:** this README and `documents/architecture.md`.
+
+Details: the [Income Summary](#income-summary) data flow, [Error Handling](#error-handling), [Frontend Security](#frontend-security), [Testing](#testing), and Figures [7](#figure-7-role-restriction-in-the-frontend) and [8](#figure-8-the-freelancers-income).
 
 ---
 
@@ -189,7 +262,9 @@ The video shows the complete application flow:
 │   │   └── validation.js       Auth validation and the shared 422 reply
 │   ├── models/                 User, Gig, Booking, Transaction (Mongoose)
 │   ├── routes/                 One router per resource
-│   ├── scripts/seedAdmin.js    Creates the admin account from .env
+│   ├── scripts/
+│   │   ├── seedAdmin.js        Creates the admin account from .env
+│   │   └── test-connection.js  Tests the MongoDB connection on its own (npm run test:db)
 │   ├── tests/                  Jest tests
 │   ├── utils/                  password.js, token.js, sanitizeText.js
 │   ├── validation/             Field rules for auth, gigs and bookings
@@ -329,7 +404,7 @@ A guard that refuses a request replies directly in the standard error format. An
 | Decision | Alternatives considered | Why this choice | Trade-off accepted |
 | --- | --- | --- | --- |
 | MongoDB Atlas with Mongoose | A relational database, or MongoDB installed on each laptop | The brief requires MERN. Gigs, bookings and transactions map naturally to documents, Mongoose adds schema rules, and one shared Atlas cluster gives the whole group the same data | MongoDB has no foreign keys or cascades, so references and soft deletes are handled in code, and queries built from user input need protection against operator injection |
-| JWT in the `Authorization` header | Server-side sessions with a cookie | The same mechanism works for the React app and for Postman, and the browser never attaches the token by itself, so cross-site request forgery does not apply | A JWT cannot be revoked on its own (Bucko et al., 2023), which `tokenVersion` solves |
+| JWT in the `Authorization` header | Server-side sessions with a cookie | The same mechanism works for the React app and for Postman, and the browser never attaches the token by itself, so classic cross-site request forgery does not apply | A JWT cannot be revoked on its own (Bucko et al., 2023), which `tokenVersion` works around by checking a version number on every request |
 | User loaded from the database on every request | Trusting the role and ID inside the token | Deactivation, logout and role changes take effect on the next request instead of when the token expires | One extra database read per request |
 | `tokenVersion` for logout and deactivation | A denylist of token IDs (OWASP, 2026d) | One number per user, no extra collection to clean up, and logout and deactivation share the same mechanism | Logging out on one device logs the user out on every device |
 | Token kept in memory and `sessionStorage` | `localStorage`, or an `httpOnly` cookie | `sessionStorage` is cleared when the tab closes, and OWASP advises against keeping session tokens in `localStorage` (OWASP, 2026c). An `httpOnly` cookie would hide the token from scripts but would need CSRF protection | A script injected into the page could read `sessionStorage`, so the strict CSP and React's output escaping carry that risk |
@@ -438,8 +513,6 @@ flowchart LR
 
 ### Registration
 
-<!-- TEAMMATE (Arlo): check this DFD and its steps against your code, or replace them with yours. Delete this comment when done. -->
-
 ```mermaid
 flowchart TB
     U["Visitor<br/>Register page or Postman"]
@@ -475,8 +548,6 @@ flowchart TB
 
 ### Login
 
-<!-- TEAMMATE (Arlo): check this DFD and its steps against your code, or replace them with yours. Delete this comment when done. -->
-
 ```mermaid
 flowchart TB
     U["User<br/>Log in page or Postman"]
@@ -507,13 +578,11 @@ flowchart TB
 1. The Log in page posts the email and password over HTTPS. The authentication rate limit applies, and after 20 attempts in 15 minutes from one IP address the API answers `429` with a `Retry-After` header.
 2. `validateLogin` only checks that the email is a valid address and that a password was sent. The registration password rules are deliberately not repeated, because they would describe the policy to an attacker without needing an account.
 3. The user is looked up by the lower-cased email. This is the only query that asks for the password hash.
-4. bcrypt compares the password with the stored hash. If no user was found, the comparison still runs against a fixed dummy hash, so an unknown email takes about as long as a wrong password, and both return the same `401` with "Invalid email or password." and the code `INVALID_CREDENTIALS`.
+4. bcrypt compares the password with the stored hash. If no user was found, the comparison still runs against a fixed dummy hash, which helps reduce the timing difference between an unknown email and a wrong password. Both return the same `401` with "Invalid email or password." and the code `INVALID_CREDENTIALS`.
 5. The account status is checked only after a correct password, so a deactivated account gets `403 ACCOUNT_DEACTIVATED`. Someone without the password cannot find out that an account was deactivated.
 6. `lastLogin` is saved and a JWT is signed with HS256. It holds `sub` (the user ID), the username, the role, `tokenVersion`, the issuer `hustlehub-plus`, the audience `hustlehub-plus-api` and a one-hour expiry. The React app keeps the token in memory with a copy in `sessionStorage`, and after a page refresh it asks `GET /auth/me` who the token belongs to, so the role shown in the app always comes from the server.
 
 ### Booking a Gig and Recording the Transaction
-
-<!-- TEAMMATE (Khumo): check this DFD and its steps against your code, or replace them with yours. Delete this comment when done. -->
 
 ```mermaid
 flowchart TB
@@ -554,9 +623,40 @@ flowchart TB
 2. `authMiddleware` verifies the JWT, loads the user from the database, and refuses a user who no longer exists, a deactivated account or a revoked token. `authorize('client')` then refuses freelancers and administrators with `403`.
 3. `validateBooking` requires a valid MongoDB ID for `gigId`, limits notes to 500 characters (escaped), and checks that a scheduled date, if given, is a real date. Anything else in the body, such as a `price`, is ignored.
 4. The gig is loaded from the database. A gig that does not exist returns `404`, and a deleted gig returns `400` "This gig is no longer available". As a second line of defence, nobody can book their own gig.
-5. The booking is created with the client ID from the token, and with the freelancer, the title and the **price copied from the gig in the database**. A client cannot change what they pay by editing the request.
+5. The booking is created with the client ID from the token, and with the freelancer, the title and the **price copied from the gig in the database**. A client cannot change what they pay by editing the request. Because the booking keeps its own copy of the title and price, a later edit to the gig, such as a price change from R500 to R650, does not change what an earlier client paid.
 6. A transaction is created for the booking with the status `completed`, the payment method `simulated`, the same amount, and a unique reference such as `TXN-MGKZ3Q1A-8F2KQ1`. If saving it fails, the booking is deleted again, so a booking never exists without its payment record.
 7. The API replies `201` with the booking and the transaction, and the React page shows "Booking Confirmed!" with the reference. From then on the booking and the payment appear for the client (who sees only their own), for the freelancer (who sees only those for their gigs) and for the administrator. If the client cancels, the booking becomes `cancelled` and the transaction becomes `refunded`.
+
+The same flow as a sequence diagram, in time order:
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor C as Client
+    participant R as React app
+    participant A as API (Express)
+    participant M as MongoDB
+    C->>R: Clicks Confirm Booking
+    R->>A: POST /api/v1/bookings with the token, gigId and notes
+    A->>A: Booking rate limit (10 per 15 minutes)
+    A->>M: Load the user from the token
+    M-->>A: Role, isActive, tokenVersion
+    A->>A: Role must be client, then validate gigId, notes and date
+    A->>M: Find the gig
+    M-->>A: Owner, title, price, isActive
+    A->>A: Gig exists and is active, and the client is not its owner
+    A->>M: Insert the booking with the gig's title and price
+    A->>M: Insert the transaction (completed, simulated, TXN reference)
+    alt The transaction cannot be saved
+        A->>M: Delete the booking again
+        A-->>R: Error reply, and no booking is left behind
+    else Both are saved
+        A-->>R: 201 with the booking and the transaction
+        R-->>C: Booking Confirmed with the reference
+    end
+```
+
+The freelancer is not notified directly. The booking appears on their bookings page the next time it loads, because `GET /api/v1/bookings` lists the bookings for the freelancer ID in their token.
 
 ### Income Summary
 
@@ -586,8 +686,6 @@ flowchart TB
 ---
 
 ## Roles and Access Control
-
-<!-- TEAMMATE (Atlegang): this is the roles table. Check it against the routes, or replace it with yours. Delete this comment when done. -->
 
 ### Permissions by Role
 
@@ -774,6 +872,24 @@ Content-Type: application/json
 { "gigId": "<gig _id>", "notes": "Please use blue and white." }
 ```
 
+A second freelancer who tries to change that gig is refused with `403`, because the owner check compares the gig's `freelancer` field with the user ID in the token:
+
+```http
+PATCH /api/v1/gigs/<gig _id>
+Authorization: Bearer <another freelancer's token>
+Content-Type: application/json
+
+{ "price": 1 }
+```
+
+```json
+{
+  "success": false,
+  "message": "You can only update your own gigs.",
+  "error": { "code": "NOT_GIG_OWNER" }
+}
+```
+
 ---
 
 ## Security Measures
@@ -828,14 +944,12 @@ Validation replies list the field and the rule that failed, but never the submit
 ### Sanitisation and Injection Prevention
 
 * **NoSQL injection.** MongoDB queries are objects, so a request such as `{ "email": { "$gt": "" } }` could turn "find this email" into "find any user". `express-mongo-sanitize` removes every key that starts with `$` or contains a dot from the body, the query string and the URL parameters, and the validators require plain strings (`isString`, `isEmail`, `isMongoId`), so an operator object is refused before any query runs. The Postman security folder sends exactly this payload to the login route. Awad, Cardoso and Bussador (2024) also conclude that validating input before it reaches a NoSQL database is the main defence against injection.
-* **Regular expression abuse.** Search text for gigs and for the admin user list is limited to 100 characters and then escaped before it is placed in a regular expression, so special characters are matched literally and cannot change the meaning or the cost of a search.
+* **Regular expression abuse.** Search text for gigs and for the admin user list is limited to 100 characters and then escaped before it is placed in a regular expression, so special characters are matched literally and cannot change the meaning of the search or turn it into a slow pattern.
 * **Cross-site scripting (XSS).** React escapes everything it renders, and the app never uses `dangerouslySetInnerHTML`. Gig titles and descriptions, which other users see, have all HTML removed by `sanitizeText` during validation and again by a Mongoose setter before storage. `xss-clean` escapes `<` in every request string, and booking notes are escaped by their validator. The CSP is the second layer behind all of this, not a replacement for it (OWASP, 2026b).
 * **Mass assignment and price tampering.** Controllers copy only allow-listed fields from the body. The owner of a gig and the client and price of a booking never come from the request, and the only role a request can choose is `client` or `freelancer`, at registration (OWASP, 2023).
 * **Parameter pollution.** `hpp` keeps a single value when a query parameter is repeated, so `?category=design&category=music` cannot become an array that behaves differently from what the validator checked.
 
 ### Rate Limiting
-
-<!-- TEAMMATE (Khumo): check this section against rateLimiter.js and app.js, or replace it with yours. Delete this comment when done. -->
 
 | Limiter | Applies to | Limit per IP address | Reply when exceeded |
 | --- | --- | --- | --- |
@@ -844,14 +958,12 @@ Validation replies list the field and the rule that failed, but never the submit
 | Booking | `POST /api/v1/bookings` | 10 per 15 minutes | `429` "Too many bookings created. Please try again later." |
 
 * Every response from the rate-limited routes carries `RateLimit-Policy`, `RateLimit-Limit`, `RateLimit-Remaining` and `RateLimit-Reset`, so a client can see how much of its budget is left. (Requests refused earlier, for example by CORS or the JSON parser, are not counted.) A `429` also carries `Retry-After` with the number of seconds to wait, and the React app shows the server's message.
-* Login and registration are the targets of password guessing and credential stuffing, where attackers try usernames and passwords leaked from other sites (Pal et al., 2022). NIST requires verifiers to limit failed authentication attempts (Temoshok et al., 2025). The authentication limiter is mounted before the routes, so failed attempts are counted, which is exactly the traffic the limit exists to stop.
-* The booking limit stops a script from flooding the database with bookings and transactions, which the OWASP API Security Top 10 lists as unrestricted resource consumption (OWASP, 2023). The 100 KB body limit and the maximum page size of 50 gigs serve the same purpose.
+* Login and registration are the targets of password guessing and credential stuffing, where attackers try usernames and passwords leaked from other sites (Pal et al., 2022). NIST requires verifiers to limit failed authentication attempts (Temoshok et al., 2025). The authentication limiter is mounted before the routes, so failed attempts are counted, which is exactly the traffic the limit exists to slow down.
+* The booking limit slows a script that tries to flood the database with bookings and transactions, which the OWASP API Security Top 10 lists as unrestricted resource consumption (OWASP, 2023). The 100 KB body limit and the maximum page size of 50 gigs serve the same purpose.
 * All values can be changed in `.env` (`RATE_LIMIT_*`, `AUTH_RATE_LIMIT_*`, `BOOKING_RATE_LIMIT_*`).
 * Account lockout was rejected because anyone could lock a real user out by typing wrong passwords on purpose. The limits are kept in memory, which is enough for one server; the consequences are listed under Known Limitations.
 
 ### Security Headers and Content Security Policy
-
-<!-- TEAMMATE (Khumo): check this section against app.js, or replace it with yours. Delete this comment when done. -->
 
 Helmet sets the headers on every response from Express, including the pages of the built React app. This is the Content Security Policy the server sends:
 
@@ -868,7 +980,7 @@ script-src-attr 'none'; upgrade-insecure-requests
 | `script-src-attr 'none'` | Inline event handlers such as `onerror="..."` |
 | `style-src 'self'` | Inline styles and style sheets from other sites |
 | `img-src 'self' data:` | Images from other sites, which could be used to leak data in a URL |
-| `connect-src 'self'` | `fetch` calls to any other server, so injected code cannot send stolen data away |
+| `connect-src 'self'` | `fetch` and other script requests to any other server, which makes it harder for injected code to send stolen data away |
 | `font-src 'self'` | Fonts from other sites |
 | `object-src 'none'` | Plugins and embedded objects |
 | `base-uri 'self'` | An injected `<base>` tag that would redirect every relative link |
@@ -895,7 +1007,7 @@ Helmet also removes the `X-Powered-By` header, so responses do not announce that
 
 ### CORS
 
-Browsers only allow pages from other origins to call the API if the API says so. The allowed origins come from `CORS_ORIGIN` and are never copied from the request, so an arbitrary website cannot call the API with a logged-in user's browser. A request from any other origin is refused with `403 CORS_ORIGIN_NOT_ALLOWED`. Browsers send an `Origin` header even on same-origin `POST` requests, which is why both `https://localhost:5173` (Vite) and `https://localhost:5000` (the built app) are in the list. Requests without an `Origin` header, such as those from Postman or curl, are allowed so the API can be tested.
+Browsers only allow pages from other origins to call the API if the API says so. The allowed origins come from `CORS_ORIGIN` and are never copied from the request, so a page on another website cannot read the API's replies through a user's browser. A request from any other origin is refused with `403 CORS_ORIGIN_NOT_ALLOWED`. Browsers send an `Origin` header even on same-origin `POST` requests, which is why both `https://localhost:5173` (Vite) and `https://localhost:5000` (the built app) are in the list. Requests without an `Origin` header, such as those from Postman or curl, are allowed so the API can be tested.
 
 ### Error Handling
 
@@ -936,7 +1048,7 @@ Unexpected errors are logged on the server with their stack trace, method and UR
 | A user opens or changes another user's gig, booking or payment by changing an ID | A01:2025 Broken Access Control; API1:2023 Broken Object Level Authorization | Owner checks in the controllers, lists filtered by the token's user, cross-user Postman tests | Every new endpoint needs the same checks |
 | A client uses a freelancer or admin function | A01:2025; API5:2023 Broken Function Level Authorization | `authorize(...roles)` with the role loaded from the database | Low |
 | A client changes the price or the owner in the request | API3:2023 Broken Object Property Level Authorization | Price and owner taken from the database, allow-listed fields | Low |
-| Password guessing and credential stuffing | A07:2025 Authentication Failures | Authentication rate limit, the same `401` and timing for unknown emails, password policy | An attacker spread over many IP addresses is slowed but not stopped |
+| Password guessing and credential stuffing | A07:2025 Authentication Failures | Authentication rate limit, password policy, and the same `401` for unknown emails with a dummy bcrypt comparison to reduce the timing difference | An attacker spread over many IP addresses is slowed but not stopped |
 | A stolen or leaked token | A07:2025 | One-hour expiry, revocation through `tokenVersion`, HTTPS only, no `localStorage` | A stolen token works until it expires or the user logs out |
 | NoSQL operator injection | A05:2025 Injection | `express-mongo-sanitize`, strict type checks, Mongoose casting | Low |
 | Stored XSS through gig text | A05:2025 Injection | `sanitizeText`, `xss-clean`, React's escaping, strict CSP | Low; `xss-clean` is no longer maintained (see Known Limitations) |
@@ -986,22 +1098,22 @@ npm install
 cp .env.example .env
 ```
 
-Then open `backend/.env` and fill in the values below. The file is ignored by Git, so the values stay on the computer.
+Then open `backend/.env` and fill in the values below. Only three of them have to be supplied: `MONGODB_URI`, `JWT_SECRET` and `ADMIN_PASSWORD`. The rest can keep the values from `.env.example`. The file is ignored by Git, so the values stay on the computer and never reach GitHub.
 
 | Variable | Purpose | Value |
 | --- | --- | --- |
 | `PORT` | API port | `5000` |
 | `NODE_ENV` | `development` or `production` | `development` |
 | `CORS_ORIGIN` | Allowed browser origins, comma-separated | Keep the example value. It must include `https://localhost:5173` and `https://localhost:5000` |
-| `MONGODB_URI` | MongoDB connection string | Shared privately in the group; never commit it |
-| `JWT_SECRET` | Token signing secret, at least 32 characters | Generate one with the command below |
+| `MONGODB_URI` | MongoDB connection string | **Supply it.** An Atlas or local MongoDB string (the group's is shared privately; never commit it). Put the database name after the host, as in `...mongodb.net/hustlehub?retryWrites=true`, or MongoDB uses a database called `test` |
+| `JWT_SECRET` | Token signing secret, at least 32 characters | **Supply it.** Generate one with the command below |
 | `JWT_EXPIRES_IN` | Token lifetime | `1h` |
 | `JWT_ISSUER` and `JWT_AUDIENCE` | Token claims | `hustlehub-plus` and `hustlehub-plus-api` |
 | `BCRYPT_SALT_ROUNDS` | bcrypt cost, 10 to 15 | `12` |
 | `RATE_LIMIT_WINDOW_MS` and `RATE_LIMIT_MAX_REQUESTS` | General limit | `900000` and `100` |
 | `AUTH_RATE_LIMIT_WINDOW_MS` and `AUTH_RATE_LIMIT_MAX_REQUESTS` | Login and registration limit | `900000` and `20` |
 | `BOOKING_RATE_LIMIT_WINDOW_MS` and `BOOKING_RATE_LIMIT_MAX_REQUESTS` | Booking limit | `900000` and `10` |
-| `ADMIN_USERNAME`, `ADMIN_EMAIL` and `ADMIN_PASSWORD` | Administrator account created when the server starts | `admin`, `admin@hustlehub.local` and a strong password (the group shares one) |
+| `ADMIN_USERNAME`, `ADMIN_EMAIL` and `ADMIN_PASSWORD` | Administrator account created when the server starts | `admin`, `admin@hustlehub.local` and **a strong password you supply** (the group shares one) |
 | `LOG_LEVEL` | Reserved for the logging planned in Part 3 (not read by the code yet) | `info` |
 
 Generate a JWT secret with:
@@ -1024,6 +1136,8 @@ This creates `key.pem` and `cert.pem` in `backend/config/ssl/`. Git ignores both
 
 ### 4. Start the Backend
 
+In a first terminal, still in the `backend` folder:
+
 ```bash
 npm run dev
 ```
@@ -1042,7 +1156,9 @@ Health Check: https://localhost:5000/api/health
 Auth Routes: https://localhost:5000/api/v1/auth
 ```
 
-Later starts print `Admin account already exists` instead. Open `https://localhost:5000/api/health` in a browser and accept the certificate warning once to check that the API is running.
+Later starts print `Admin account already exists` instead. If the line says `HTTP server running at http://localhost:5000 (DEV MODE)`, the certificate is missing: stop the server with Ctrl+C, run step 3 and start it again.
+
+To check that the API is running, open `https://localhost:5000/api/health` in a browser and accept the certificate warning once. The reply is JSON that includes `"status": "OK"` and `"message": "HustleHub+ API is running"`.
 
 ### 5. Start the Frontend
 
@@ -1079,6 +1195,7 @@ The administrator is created when the backend starts, from `ADMIN_USERNAME`, `AD
 | `backend` | `npm run format` | Formats the code with Prettier |
 | `backend` | `npm run security` | Runs `npm audit` |
 | `backend` | `npm run seed:admin` | Creates the admin account without starting the server |
+| `backend` | `npm run test:db` | Tests the MongoDB connection string from `.env` on its own, with the password masked |
 | `frontend` | `npm test` | Runs the Vitest tests once |
 | `frontend` | `npm run test:watch` | Runs the tests again whenever a file changes |
 | `frontend` | `npm run test:coverage` | Runs the tests with a coverage report |
@@ -1088,7 +1205,16 @@ The administrator is created when the backend starts, from `ADMIN_USERNAME`, `AD
 
 ## Testing
 
-Testing happens at three levels: unit tests for the backend, component tests for the frontend, and a Postman collection that tests the running API end to end, executed with Newman.
+Testing happens at three levels: unit tests for the backend, component tests for the frontend, and a Postman collection that tests the running API end to end, executed with Newman. The flow from the brief was also checked by hand.
+
+| Level | Tool | How to run it | What is counted | Result | Evidence |
+| --- | --- | --- | --- | --- | --- |
+| Backend unit tests | Jest and Supertest | `npm test` in `backend` | 28 test cases in 6 suites | All pass | [backend-tests.png](documents/testing-evidence/backend-tests.png) |
+| Frontend component tests | Vitest and Testing Library | `npm test` in `frontend` | 41 test cases in 11 files | All pass | [frontend-tests.png](documents/testing-evidence/frontend-tests.png) |
+| API tests | Postman, run with Newman | [The Newman command](#running-the-collection-with-newman) | 79 requests in the collection (82 sent, because the rate-limit test repeats) and 169 assertions | 0 failed | [newman-report.html](documents/testing-evidence/newman-report.html) and [newman-summary.png](documents/testing-evidence/newman-summary.png) |
+| Manual end-to-end check | Browser | [The steps below](#manual-end-to-end-check) | The 9 screens of the flow from the brief | Works as described | [Screenshots](#screenshots) |
+
+A test case is one `it` or `test` block, a request is one HTTP call to the API, and an assertion is one check on a reply, so one request usually carries several assertions.
 
 ### Backend Tests (Jest)
 
@@ -1254,7 +1380,7 @@ The screenshots follow the flow from the brief, on the running application conne
 
 ![The Log in page showing the message "Account created. You can log in now."](documents/screenshots/p2-01-registered.png)
 
-*Figure 1: After registering, the new freelancer lands on the Log in page with a confirmation. No token is issued at registration.*
+*Figure 1: After registering, the new user lands on the Log in page with a confirmation. No token is issued at registration.*
 
 ### Figure 2: A Freelancer's New Gig
 
@@ -1307,6 +1433,8 @@ The screenshots follow the flow from the brief, on the running application conne
 ---
 
 ## Troubleshooting
+
+For any database error, `npm run test:db` in `backend` tests the connection string on its own. It masks the password in its output and prints a hint for the common failures.
 
 ### `MONGODB_URI is not set in backend/.env`
 
@@ -1370,7 +1498,7 @@ bcrypt includes native code. Make sure a supported Node.js version is installed 
 
 1. **Rate limits are kept in memory.** They reset whenever the server restarts and are not shared between server instances. Behind a reverse proxy every user would appear to come from the proxy's IP address unless Express's `trust proxy` setting is configured. An attacker spread over many IP addresses is slowed down but not stopped. A shared store such as Redis would be needed before running more than one instance.
 2. **Booking and transaction are two separate writes.** If the transaction cannot be saved, the booking is removed again, but a crash in the moment between the two writes could still leave a booking without a payment record. Atlas supports multi-document transactions, and moving both writes into one is planned.
-3. **`xss-clean` is no longer maintained.** npm reports the package as "no longer supported" when it is installed. It also escapes `<` before the gig sanitiser runs, so markup typed into a gig is stored as harmless but untidy text, for example `&lt;bLogo&lt;/b design`. React's escaping, `sanitizeText` and the CSP already cover cross-site scripting, so `xss-clean` will be removed in Part 3.
+3. **Some text is escaped when it is saved, and `xss-clean` is no longer maintained.** npm reports `xss-clean` as "no longer supported" when it is installed. It escapes `<` before the gig sanitiser runs, so markup typed into a gig is stored as harmless but untidy text, for example `&lt;bLogo&lt;/b design`. Booking notes are escaped again by the validator, so an apostrophe or a slash in a note appears on the bookings page as an HTML entity, for example `it&#x27;s`. React's escaping, `sanitizeText` and the CSP already cover cross-site scripting, so Part 3 will remove `xss-clean` and the extra escaping of notes.
 4. **No refresh tokens.** Users log in again after an hour. Logging out ends every session of that user on every device, because it raises the user's single `tokenVersion`.
 5. **Tokens in `sessionStorage` can be read by an injected script.** The CSP and React's escaping make this unlikely, but an `httpOnly` cookie with CSRF protection would remove the risk.
 6. **Password storage and policy.** bcrypt only uses the first 72 bytes of a password and the API sets no maximum length, so anything beyond that is ignored. The policy still uses composition rules and does not check new passwords against a list of breached passwords, which current NIST guidance asks for (Temoshok et al., 2025). Argon2id, a length-based policy and a breached-password check are planned.
@@ -1382,9 +1510,15 @@ bcrypt includes native code. Make sure a supported Node.js version is installed 
 12. **Development dependency advisories.** `npm audit` lists advisories in development-only tools (Jest, Newman and nodemon) that need major version upgrades to fix. `npm audit --omit=dev` reports none for the packages the API runs with. The upgrades are planned for the Part 3 dependency review.
 13. **Income months use UTC.** A payment made just after midnight South African time on the first day of a month is counted in the previous month.
 14. **`npm run clean` does not work on Windows** because it uses the Unix `rm -rf` command.
+15. **The development database is open to any address.** The Atlas cluster accepts connections from any IP address (`0.0.0.0/0`) so that every group member can connect, and the database user in the connection string has administrator rights. Anyone who obtained the connection string could therefore read or change all the data. Production would allow only the server's IP address and use a database user that can only read and write the `hustlehub` database.
 
 ---
+## AI Declaration 
 
+We declare that this submission represents the collective work and understanding of the group. Each group member is responsible for their respective contributions and for ensuring that the work submitted is accurate, relevant, and aligned with the requirements of the assessment.
+The group has reviewed the final submission and accepts responsibility for the content presented.
+
+---
 ## References
 
 Awad, K.U., Cardoso, L.S. and Bussador, A. 2024. NoSQL and security: An analytical study for injection prevention in NoSQL databases. In: *Proceedings of the 21st Latin American Congress on Free Software and Open Technologies (Latinoware 2024)*. Porto Alegre: Sociedade Brasileira de Computação, pp. 464-467. [Online]. Available at: <https://doi.org/10.5753/latinoware.2024.245334> [Accessed 11 October 2026].
