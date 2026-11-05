@@ -114,9 +114,9 @@ if (!variables.has('baseUrl') || variables.get('baseUrl').value === '') {
 
 const combined = {
   info: {
-    name: 'HustleHub+ API - Part 2',
+    name: 'HustleHub+ API - Part 3',
     description:
-      'All Part 2 API tests in one collection, combined from postman/parts by postman/combine-parts.js. ' +
+      'All the API tests (Parts 2 and 3) in one collection, combined from postman/parts by postman/combine-parts.js. ' +
       'The Setup folder runs first and creates the test users. Run it with Newman from the repo folder; ' +
       'the admin login needs --env-var "adminEmail=..." --env-var "adminPassword=..." and those values are never saved here.',
     schema: SCHEMA,
