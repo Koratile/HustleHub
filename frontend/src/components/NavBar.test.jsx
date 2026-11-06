@@ -8,7 +8,7 @@ describe('navigation bar', () => {
   it('shows freelancer links to a freelancer only', async () => {
     mockApi(signInAs(users.freelancer));
     renderApp('/bookings');
-    expect(await screen.findByRole('link', { name: 'Income' })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: 'Income and tax' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'My gigs' })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Users' })).not.toBeInTheDocument();
   });
@@ -17,7 +17,7 @@ describe('navigation bar', () => {
     mockApi(signInAs(users.client));
     renderApp('/bookings');
     expect(await screen.findByText('client_one (client)')).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'Income' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Income and tax' })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Users' })).not.toBeInTheDocument();
   });
 
