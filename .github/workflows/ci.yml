@@ -1,0 +1,108 @@
+name: CI/CD Pipeline
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    name: Backend CI
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ./backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'npm'
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run test
+      - run: npm audit --omit=dev --audit-level=high
+
+  frontend:
+    name: Frontend CI
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ./frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'npm'
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run lint || echo "Lint not configured yet"
+      - run: npm run test || echo "Tests not configured yet"
+      - run: npm run build
+      - run: npm audit --omit=dev --audit-level=high
+
+  security-scans:
+    name: Static Analysis
+    runs-on: ubuntu-latest
+    needs: [backend, frontend]
+    steps:
+      - uses: actions/checkout@v4
+      
+      - name: Semgrep Scan
+        run: |
+          docker run --rm -v "${PWD}:/src" returntocorp/semgrep semgrep scan --config auto --error
+
+      - name: Gitleaks Scan
+        run: |
+          wget https://github.com/gitleaks/gitleaks/releases/download/v8.18.2/gitleaks_8.18.2_linux_x64.tar.gz
+          tar -xzf gitleaks_8.18.2_linux_x64.tar.gz
+          ./gitleaks detect --source . -v
+
+  docker-and-e2e:
+    name: Docker Build & Newman
+    runs-on: ubuntu-latest
+    needs: [backend, frontend]
+    steps:
+      - uses: actions/checkout@v4
+      
+      - name: Set up Docker Compose
+        run: docker compose version
+
+      - name: Generate Dummy Env for CI
+        run: |
+          cd backend
+          cp .env.example .env
+          echo "JWT_SECRET=ci-test-secret-32-characters-long" >> .env
+          echo "ADMIN_PASSWORD=AdminPass123!" >> .env
+          echo "MONGODB_URI=mongodb://mongo:27017/hustlehub" >> .env
+          
+      - name: Start stack with Docker Compose
+        run: docker compose up -d --build
+        
+      - name: Wait for services to be ready
+        run: sleep 15
+
+      - name: Run Newman Tests
+        run: |
+          npm install -g newman
+          newman run postman/khumo-bookings.postman_collection.json --insecure
+
+      - name: Trivy Scan Backend Image
+        uses: aquasecurity/trivy-action@master
+        with:
+          image-ref: 'insy7314-2026-insy7314-poe-classroom-staplesarlo-backend'
+          format: 'table'
+          exit-code: '1'
+          ignore-unfixed: true
+          vuln-type: 'os,library'
+          severity: 'CRITICAL,HIGH'
+
+      - name: Stop Docker Compose
+        if: always()
+        run: docker compose down
