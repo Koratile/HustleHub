@@ -1,4 +1,16 @@
 const rateLimit = require('express-rate-limit');
+const { logEvent } = require('../utils/logger');
+
+function rateLimitHandler(name) {
+  return (req, res, next, options) => {
+    logEvent(req, 'rate_limit.hit', {
+      limiter: name,
+      statusCode: options.statusCode,
+      retryAfter: res.getHeader('Retry-After'),
+    });
+    return res.status(options.statusCode).json(options.message);
+  };
+}
 
 /**
  * Rate limiter for general API endpoints.
@@ -12,6 +24,7 @@ const limiter = rateLimit({
     success: false,
     message: 'Too many requests from this IP, please try again later.',
   },
+  handler: rateLimitHandler('general'),
 });
 
 /**
@@ -26,6 +39,7 @@ const authLimiter = rateLimit({
     success: false,
     message: 'Too many authentication attempts, please try again later.',
   },
+  handler: rateLimitHandler('authentication'),
 });
 
 /**
@@ -41,6 +55,7 @@ const bookingLimiter = rateLimit({
     success: false,
     message: 'Too many bookings created. Please try again later.',
   },
+  handler: rateLimitHandler('booking'),
 });
 
 module.exports = { limiter, authLimiter, bookingLimiter };

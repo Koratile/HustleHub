@@ -43,18 +43,12 @@ describe('BookGig page', () => {
     expect(screen.getByText(/R1500/)).toBeInTheDocument();
   });
 
-  it('creates a booking and shows confirmation', async () => {
+  it('creates a pending booking request without claiming that payment was made', async () => {
     api.get.mockResolvedValueOnce(mockGig);
     api.post.mockResolvedValueOnce({
       data: {
         data: {
-          booking: { gigTitle: 'Build a React App' },
-          transaction: {
-            reference: 'TXN-ABC123',
-            amount: 1500,
-            currency: 'ZAR',
-            status: 'completed',
-          },
+          booking: { gigTitle: 'Build a React App', status: 'pending' },
         },
       },
     });
@@ -68,11 +62,12 @@ describe('BookGig page', () => {
     );
 
     await screen.findByText('Build a React App');
-    fireEvent.click(screen.getByRole('button', { name: /confirm booking/i }));
+    fireEvent.click(screen.getByRole('button', { name: /request booking/i }));
 
     await waitFor(() => {
-      expect(screen.getByText(/booking confirmed/i)).toBeInTheDocument();
-      expect(screen.getByText(/TXN-ABC123/)).toBeInTheDocument();
+      expect(screen.getByText(/booking request sent/i)).toBeInTheDocument();
+      expect(screen.getByText(/freelancer must accept or reject/i)).toBeInTheDocument();
+      expect(screen.getByText(/no payment is recorded/i)).toBeInTheDocument();
     });
   });
 
@@ -91,7 +86,7 @@ describe('BookGig page', () => {
     );
 
     await screen.findByText('Build a React App');
-    fireEvent.click(screen.getByRole('button', { name: /confirm booking/i }));
+    fireEvent.click(screen.getByRole('button', { name: /request booking/i }));
 
     expect(
       await screen.findByText(/you cannot book your own gig/i)

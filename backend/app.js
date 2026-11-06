@@ -4,7 +4,6 @@ const fs = require('fs');
 const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
-const morgan = require('morgan');
 const path = require('path');
 const mongoSanitize = require('express-mongo-sanitize');
 const xss = require('xss-clean');
@@ -19,10 +18,14 @@ const incomeRoutes = require('./routes/incomeRoutes');
 
 const { errorHandler } = require('./middleware/errorHandler');
 const { limiter, authLimiter, bookingLimiter } = require('./middleware/rateLimiter');
-const { requestLogger } = require('./middleware/logger');
+const { httpLogger, logEvent } = require('./utils/logger');
 
 const app = express();
 const NODE_ENV = process.env.NODE_ENV || 'development';
+
+// Only trust the one reverse proxy hop used by Docker. Outside Docker, forwarded client IP
+// headers remain untrusted so a caller cannot evade the IP-based rate limits by spoofing them.
+if (process.env.TLS_TERMINATED_BY_PROXY === 'true') app.set('trust proxy', 1);
 
 // SECURITY HEADERS
 // Helmet sets the security headers on every response. The Content Security Policy only allows
@@ -78,9 +81,18 @@ const corsOptions = {
 
 app.use(cors(corsOptions));
 
-// LOGGING
-app.use(morgan(NODE_ENV === 'production' ? 'combined' : 'dev'));
-app.use(requestLogger);
+// STRUCTURED LOGGING
+// pino-http creates a request ID, returns it as X-Request-Id and logs only safe request metadata.
+// It deliberately excludes request bodies, cookies, tokens and the Authorization header.
+app.use(httpLogger);
+app.use((req, res, next) => {
+  res.on('finish', () => {
+    if (res.statusCode === 401 || res.statusCode === 403) {
+      logEvent(req, 'access.denied', { statusCode: res.statusCode });
+    }
+  });
+  next();
+});
 
 // BODY PARSING
 // 100 kb is far more than any request in this app needs (the longest field is a 2000-character

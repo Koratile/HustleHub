@@ -1,0 +1,78 @@
+name: hustlehub-plus
+
+services:
+  mongo:
+    image: mongo:8.0
+    restart: unless-stopped
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    networks:
+      - app-network
+    security_opt:
+      - no-new-privileges:true
+
+  backend:
+    image: hustlehub-backend:local
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      NODE_ENV: production
+      PORT: 5000
+      TLS_TERMINATED_BY_PROXY: "true"
+      MONGODB_URI: mongodb://mongo:27017/hustlehub
+      CORS_ORIGIN: https://localhost:8443
+    depends_on:
+      mongo:
+        condition: service_healthy
+    expose:
+      - "5000"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:5000/api/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 20s
+    volumes:
+      - uploads:/app/uploads
+    networks:
+      - app-network
+    security_opt:
+      - no-new-privileges:true
+    init: true
+
+  frontend:
+    image: hustlehub-frontend:local
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "8080:8080"
+      - "8443:8443"
+    volumes:
+      - ./backend/config/ssl:/etc/nginx/certs:ro
+    networks:
+      - app-network
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  mongo-data:
+  uploads:
+
+networks:
+  app-network:
+    driver: bridge

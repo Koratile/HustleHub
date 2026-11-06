@@ -50,7 +50,7 @@ Each member's part is described in more detail under [Team Contributions](#team-
 
 ## About HustleHub+
 
-HustleHub+ connects people who need work done with freelancers who sell it. A freelancer lists a service as a **gig**, for example a logo design for R850 delivered in three days. A client browses or searches the gigs, opens one and books it. The booking is confirmed straight away with a simulated payment (the brief does not ask for a real payment provider), and the system records a **transaction** that links the client, the freelancer, the gig and the amount. The freelancer's **income** is calculated from those transactions, in total, per gig and per month, and will feed the tax estimate planned for Part 3.
+HustleHub+ connects people who need work done with freelancers who sell it. A freelancer lists a service as a **gig**, for example a logo design for R850 delivered in three days. A client browses or searches the gigs and submits a booking request. The request stays `pending` until the freelancer who owns the gig accepts or rejects it. Only acceptance confirms the booking and creates a simulated-payment **transaction** linking the client, freelancer, gig and amount. The freelancer's **income** is calculated from accepted bookings' transactions, in total, per gig and per month, and will feed the tax estimate planned for Part 3.
 
 Because the platform handles accounts and money, the main design question throughout was *who is allowed to do this?* The API answers it on every request. It verifies the JSON Web Token, loads the user from the database, checks the user's role and, for any record a user owns, checks that the record really belongs to them. The React frontend hides pages and buttons that a role cannot use, but only for convenience. The server never trusts the browser.
 
@@ -90,15 +90,16 @@ The video follows one gig from listing to payment:
 ### Clients
 
 * Browse active gigs, search by text and filter by category. The API also supports price filters and paging.
-* Open a gig, book it with an optional note, and see a confirmation with the transaction reference.
-* See their own bookings and cancel one. The linked payment is then marked as refunded.
+* Open a gig, submit a booking request with an optional note, and see it marked pending while the freelancer decides.
+* See their own bookings and cancel a pending or confirmed one. A confirmed booking's payment is then marked as refunded.
 * See their payments and the freelancer each one went to.
 
 ### Freelancers
 
 * Create, edit and delete their own gigs. A deleted gig disappears from browsing but stays in the database, so old bookings and payments still point to it.
 * See all their gigs, including deleted ones, on **My gigs**.
-* See the bookings and payments received for their gigs.
+* See pending requests for their gigs and accept or reject them. Accepting records the simulated payment; rejecting does not.
+* See the confirmed bookings and payments received for their gigs.
 * See their income: total earned, number of paid bookings, and totals per gig and per month.
 
 ### Administrators
@@ -186,13 +187,13 @@ Details: the [Gigs](#gigs) endpoints, [Permissions by Role](#permissions-by-role
 Khumo built what happens when a client books a gig, and most of the security that wraps every request.
 
 * **Database connection** (`config/db.js`): the server connects before it accepts any request, and `scripts/test-connection.js` (`npm run test:db`) tests a connection string on its own, with the password masked.
-* **Booking and Transaction models** (`models/bookingModel.js`, `models/transactionModel.js`): a booking keeps its own copy of the gig's title and price, so a later price change, say from R500 to R650, never changes what an earlier client paid. Each booking has exactly one transaction, enforced by a unique index, with a reference such as `TXN-MGKZ3Q1A-8F2KQ1`.
-* **Booking with a simulated payment** (`controllers/bookingController.js`, `routes/bookingRoutes.js`, `validation/bookingValidation.js`): only clients can book, the price comes from the database, a deleted gig cannot be booked, and the payment is recorded together with the booking. A client can cancel their own booking, and its payment then becomes `refunded`.
+* **Booking and Transaction models** (`models/bookingModel.js`, `models/transactionModel.js`): a booking keeps its own copy of the gig's title and price, so a later price change, say from R500 to R650, never changes an earlier request. An accepted booking has exactly one transaction, enforced by a unique index, with a reference such as `TXN-MGKZ3Q1A-8F2KQ1`.
+* **Freelancer approval and simulated payment** (`controllers/bookingController.js`, `routes/bookingRoutes.js`, `validation/bookingValidation.js`): only clients can request bookings, every request starts pending, and only the freelancer assigned to the gig can accept or reject it. Acceptance creates the transaction; rejection does not. A client can cancel a pending or confirmed booking, and a confirmed booking's payment then becomes `refunded`.
 * **Role-scoped bookings and payments** (`controllers/transactionController.js`, `routes/transactionRoutes.js`): clients see what they paid, freelancers what they received, and the administrator everything. Opening someone else's booking or payment returns `403`.
 * **Security middleware** (`middleware/rateLimiter.js`, `app.js`): the general, authentication and booking rate limits, Helmet with the Content Security Policy and HSTS, and `express-mongo-sanitize`, `xss-clean` and `hpp`.
 * **Pages and tests:** the Book this gig and My Bookings pages (`pages/BookGig.jsx`, `pages/Bookings.jsx`), a Vitest test for the booking page (`pages/__tests__/BookGig.test.jsx`), and the booking Postman tests.
 
-Details: the [booking data flow](#booking-a-gig-and-recording-the-transaction), the [Bookings](#bookings) and [Transactions and Income](#transactions-and-income) endpoints, [Rate Limiting](#rate-limiting), [Security Headers and Content Security Policy](#security-headers-and-content-security-policy), and Figures [4](#figure-4-booking-confirmed) to [6](#figure-6-the-clients-payments).
+Details: the [booking data flow](#requesting-a-booking-and-freelancer-approval), the [Bookings](#bookings) and [Transactions and Income](#transactions-and-income) endpoints, [Rate Limiting](#rate-limiting), and [showing MongoDB persistence](#showing-that-data-is-saved-in-mongodb).
 
 ### Mamaphale Tema (Leago): Frontend Foundation, Income, Testing and Integration
 
@@ -461,7 +462,7 @@ erDiagram
         ObjectId gig
         string gigTitle "copied when booked"
         number price "copied from the gig"
-        string status "confirmed or cancelled in this version"
+        string status "pending, confirmed, rejected, cancelled or completed"
         string notes "up to 500 characters"
     }
     TRANSACTION {
@@ -482,7 +483,7 @@ A few rules in the model carry a lot of the security:
 * **Passwords are never selected by default** (`select: false`). Only the login code asks for the hash, and `toSafeJSON()` returns neither the hash nor `tokenVersion`.
 * **Usernames and emails are unique indexes**, so a duplicate is refused by the database even if two registrations arrive at the same moment.
 * **A booking copies the gig's title and price** when it is made. Editing or deleting the gig later does not change what the client paid.
-* **One transaction per booking** is enforced by a unique index on `booking`, and every transaction has a unique reference.
+* **One transaction per accepted booking** is enforced by a unique index on `booking`, and every transaction has a unique reference. Pending and rejected bookings correctly have no transaction.
 * **Indexes** on the owner and date fields keep the per-user lists fast, because every list query is filtered by the user in the token.
 
 ---
@@ -582,7 +583,7 @@ flowchart TB
 5. The account status is checked only after a correct password, so a deactivated account gets `403 ACCOUNT_DEACTIVATED`. Someone without the password cannot find out that an account was deactivated.
 6. `lastLogin` is saved and a JWT is signed with HS256. It holds `sub` (the user ID), the username, the role, `tokenVersion`, the issuer `hustlehub-plus`, the audience `hustlehub-plus-api` and a one-hour expiry. The React app keeps the token in memory with a copy in `sessionStorage`, and after a page refresh it asks `GET /auth/me` who the token belongs to, so the role shown in the app always comes from the server.
 
-### Booking a Gig and Recording the Transaction
+### Requesting a Booking and Freelancer Approval
 
 ```mermaid
 flowchart TB
@@ -591,9 +592,9 @@ flowchart TB
     P2("P2 Check token, load user,<br/>role must be client")
     P3("P3 Validate<br/>gigId, notes, date")
     P4("P4 Load gig and check<br/>it can be booked")
-    P5("P5 Create booking<br/>with the gig's price")
-    P6("P6 Record transaction<br/>simulated payment")
-    P7("P7 Reply with<br/>confirmation")
+    P5("P5 Create pending booking<br/>with the gig's price")
+    P6("P6 Freelancer accepts<br/>or rejects")
+    P7("P7 On acceptance only:<br/>record transaction")
     D1[("D1 Users")]
     D2[("D2 Gigs")]
     D3[("D3 Bookings")]
@@ -608,24 +609,26 @@ flowchart TB
     P4 <-->|"find gig;<br/>owner, title, price, isActive"| D2
     P4 -->|"gig details"| P5
     P5 -->|"insert booking"| D3
-    P5 -->|"booking ID, amount"| P6
-    P6 -->|"insert transaction"| D4
-    P6 -.->|"if the insert fails,<br/>delete the booking"| D3
-    P6 -->|"reference, amount, status"| P7
-    P7 -->|"201, booking and transaction"| R
+    P5 -->|"201, pending request"| R
+    P5 -->|"pending booking"| P6
+    P6 -->|"reject: update status"| D3
+    P6 -->|"accept: booking and amount"| P7
+    P7 -->|"insert transaction"| D4
+    P7 -->|"set confirmed"| D3
+    P7 -->|"accepted booking and transaction"| R
     P1 -.->|"429 after 10 booking requests"| R
     P2 -.->|"401 or 403"| R
     P3 -.->|"422 field messages"| R
     P4 -.->|"404 or 400"| R
 ```
 
-1. The client clicks **Confirm Booking** on the Book this gig page. `POST /api/v1/bookings` has its own limit of 10 requests per 15 minutes per IP address, on top of the general API limit. The limit is checked before anything else, so refused attempts count too.
+1. The client clicks **Request Booking** on the Book this gig page. `POST /api/v1/bookings` has its own limit of 10 requests per 15 minutes per IP address, on top of the general API limit. The limit is checked before anything else, so refused attempts count too.
 2. `authMiddleware` verifies the JWT, loads the user from the database, and refuses a user who no longer exists, a deactivated account or a revoked token. `authorize('client')` then refuses freelancers and administrators with `403`.
 3. `validateBooking` requires a valid MongoDB ID for `gigId`, limits notes to 500 characters (escaped), and checks that a scheduled date, if given, is a real date. Anything else in the body, such as a `price`, is ignored.
 4. The gig is loaded from the database. A gig that does not exist returns `404`, and a deleted gig returns `400` "This gig is no longer available". As a second line of defence, nobody can book their own gig.
-5. The booking is created with the client ID from the token, and with the freelancer, the title and the **price copied from the gig in the database**. A client cannot change what they pay by editing the request. Because the booking keeps its own copy of the title and price, a later edit to the gig, such as a price change from R500 to R650, does not change what an earlier client paid.
-6. A transaction is created for the booking with the status `completed`, the payment method `simulated`, the same amount, and a unique reference such as `TXN-MGKZ3Q1A-8F2KQ1`. If saving it fails, the booking is deleted again, so a booking never exists without its payment record.
-7. The API replies `201` with the booking and the transaction, and the React page shows "Booking Confirmed!" with the reference. From then on the booking and the payment appear for the client (who sees only their own), for the freelancer (who sees only those for their gigs) and for the administrator. If the client cancels, the booking becomes `cancelled` and the transaction becomes `refunded`.
+5. The booking is created as `pending` with the client ID from the token, and with the freelancer, title and **price copied from the gig in the database**. The API replies `201` with the pending booking and no transaction. A client therefore cannot confirm their own request or create their own payment record.
+6. The assigned freelancer sees the pending request and uses `PATCH /bookings/:id/accept` or `PATCH /bookings/:id/reject`. Both the route and controller require the freelancer role, and the controller compares the booking's freelancer ID with the authenticated user's ID. Another freelancer cannot decide it.
+7. Rejection changes the status to `rejected` and creates no transaction. Acceptance creates one completed simulated-payment transaction and then changes the booking to `confirmed`. A repeated decision returns `409`. If saving the confirmed state fails, the newly created transaction is removed so the records remain consistent.
 
 The same flow as a sequence diagram, in time order:
 
@@ -636,7 +639,7 @@ sequenceDiagram
     participant R as React app
     participant A as API (Express)
     participant M as MongoDB
-    C->>R: Clicks Confirm Booking
+    C->>R: Clicks Request Booking
     R->>A: POST /api/v1/bookings with the token, gigId and notes
     A->>A: Booking rate limit (10 per 15 minutes)
     A->>M: Load the user from the token
@@ -645,18 +648,22 @@ sequenceDiagram
     A->>M: Find the gig
     M-->>A: Owner, title, price, isActive
     A->>A: Gig exists and is active, and the client is not its owner
-    A->>M: Insert the booking with the gig's title and price
-    A->>M: Insert the transaction (completed, simulated, TXN reference)
-    alt The transaction cannot be saved
-        A->>M: Delete the booking again
-        A-->>R: Error reply, and no booking is left behind
-    else Both are saved
-        A-->>R: 201 with the booking and the transaction
-        R-->>C: Booking Confirmed with the reference
+    A->>M: Insert pending booking with the gig's title and price
+    A-->>R: 201 with pending booking (no transaction)
+    R-->>C: Booking request sent
+    actor F as Freelancer
+    F->>R: Accepts or rejects the request
+    R->>A: PATCH /bookings/:id/accept or /reject
+    A->>M: Verify booking.freelancer equals token user
+    alt Freelancer rejects
+        A->>M: Set booking status to rejected
+    else Freelancer accepts
+        A->>M: Insert completed simulated transaction
+        A->>M: Set booking status to confirmed
     end
 ```
 
-The freelancer is not notified directly. The booking appears on their bookings page the next time it loads, because `GET /api/v1/bookings` lists the bookings for the freelancer ID in their token.
+The booking appears on the assigned freelancer's bookings page because `GET /api/v1/bookings` filters by the freelancer ID in their token. Only that freelancer sees the Accept and Reject controls.
 
 ### Income Summary
 
@@ -700,6 +707,7 @@ flowchart TB
 | Book a gig | Yes | No | No | `authorize('client')` and the booking rate limit |
 | List bookings | Own | Received | All | Query filtered by role and token user ID |
 | Open one booking | Own | Received | Yes | `belongsTo` check (`403`) |
+| Accept or reject a pending booking | No | Own gigs only | No | `authorize('freelancer')`, booking-freelancer ownership check and pending-state check |
 | Cancel a booking | Own | No | No | `authorize('client')` and a client check (`403`) |
 | List payments | Own | Received | All | Query filtered by role and token user ID |
 | Open one payment | Own | Received | Yes | Client or freelancer check (`403`) |
@@ -793,10 +801,12 @@ An error reply always has `success: false` and a message that is safe to show to
 
 | Method | Endpoint | Access | Success | Main errors |
 | --- | --- | --- | --- | --- |
-| `POST` | `/api/v1/bookings` | Client, booking rate limit | `201` booking and transaction | `400` gig no longer available, `403`, `404`, `422`, `429` |
+| `POST` | `/api/v1/bookings` | Client, booking rate limit | `201` pending booking (no transaction yet) | `400` gig no longer available, `403`, `404`, `422`, `429` |
 | `GET` | `/api/v1/bookings` | Logged in | `200` own (client), received (freelancer) or all (admin) | `401` |
 | `GET` | `/api/v1/bookings/:id` | The booking's client or freelancer, or admin | `200` booking | `400` invalid ID, `403`, `404` |
-| `PATCH` | `/api/v1/bookings/:id/cancel` | The client who made the booking | `200`, payment marked refunded | `400` already cancelled or invalid ID, `403`, `404` |
+| `PATCH` | `/api/v1/bookings/:id/accept` | Freelancer assigned to the booking | `200`, booking confirmed and transaction created | `403`, `404`, `409` already decided |
+| `PATCH` | `/api/v1/bookings/:id/reject` | Freelancer assigned to the booking | `200`, booking rejected with no transaction | `403`, `404`, `409` already decided |
+| `PATCH` | `/api/v1/bookings/:id/cancel` | The client who made the booking | `200`; confirmed payment is refunded | `403`, `404`, `409` final state |
 
 ### Transactions and Income
 
@@ -1062,6 +1072,16 @@ Unexpected errors are logged on the server with their stack trace, method and UR
 
 ---
 
+## Part 3 Docker and Logging
+
+Atlegang's Part 3 work adds a fresh container deployment and structured cloud-ready logging. The root `docker-compose.yml` starts MongoDB, the Express backend and an unprivileged nginx frontend. Only nginx publishes host ports: HTTP `8080` redirects to HTTPS `8443`; the backend and database remain reachable only on the private Compose network. Nginx mounts the local certificate read-only, applies the same CSP and security headers as Express, and proxies `/api` to the backend.
+
+`backend/utils/logger.js` replaces Morgan and the synchronous file logger with Pino and pino-http. Every request receives an `X-Request-Id`. Named events cover the gig, booking, transaction, access-control, rate-limit, administration and unexpected-error paths. Request bodies, query strings, passwords, tokens, cookies and Authorization headers are excluded, while Pino redaction provides an additional safety net. When `AXIOM_TOKEN`, `AXIOM_DATASET` and the regional `AXIOM_EDGE` are configured, the same JSON records are forwarded to Axiom as well as stdout.
+
+The complete setup, event catalogue, Axiom procedure, screenshots checklist, security-review rows and handoff notes are in [Atlegang Part 3 Docker and Logging](documents/ATLEGANG_PART3.md).
+
+---
+
 ## Running the Application
 
 ### Prerequisites
@@ -1196,10 +1216,24 @@ The administrator is created when the backend starts, from `ADMIN_USERNAME`, `AD
 | `backend` | `npm run security` | Runs `npm audit` |
 | `backend` | `npm run seed:admin` | Creates the admin account without starting the server |
 | `backend` | `npm run test:db` | Tests the MongoDB connection string from `.env` on its own, with the password masked |
+| `backend` | `npm run verify:persistence` | Connects to the configured MongoDB database and prints safe collection counts plus the five newest saved bookings |
 | `frontend` | `npm test` | Runs the Vitest tests once |
 | `frontend` | `npm run test:watch` | Runs the tests again whenever a file changes |
 | `frontend` | `npm run test:coverage` | Runs the tests with a coverage report |
 | `frontend` | `npm run build` | Builds the app into `frontend/dist` |
+
+### Showing That Data Is Saved in MongoDB
+
+The API uses Mongoose models for users, gigs, bookings and transactions; it does not keep these records in arrays or browser storage. To provide direct evidence for the lecturer, first create a gig and booking through the website, then run this in a second terminal:
+
+```powershell
+cd backend
+npm run verify:persistence
+```
+
+The command displays the connected MongoDB host and database name, counts for the four collections, and the five newest booking documents. It deliberately selects only booking IDs, titles, prices, statuses, user IDs and timestamps—never passwords, hashes, tokens or the connection string. In MongoDB Atlas, the same evidence can be shown under **Database → Browse Collections** by opening the configured database and the `users`, `gigs`, `bookings` and `transactions` collections.
+
+For the demonstration video, keep Atlas Browse Collections and the website side by side. Submit a booking, refresh `bookings` to show its saved `pending` document and show that no transaction exists for it. Log in as the assigned freelancer and accept it, then refresh both collections: the same booking must now be `confirmed` and exactly one linked transaction must exist. A rejected request must be `rejected` and must not have a transaction.
 
 ---
 
@@ -1209,9 +1243,9 @@ Testing happens at three levels: unit tests for the backend, component tests for
 
 | Level | Tool | How to run it | What is counted | Result | Evidence |
 | --- | --- | --- | --- | --- | --- |
-| Backend unit tests | Jest and Supertest | `npm test` in `backend` | 28 test cases in 6 suites | All pass | [backend-tests.png](documents/testing-evidence/backend-tests.png) |
-| Frontend component tests | Vitest and Testing Library | `npm test` in `frontend` | 41 test cases in 11 files | All pass | [frontend-tests.png](documents/testing-evidence/frontend-tests.png) |
-| API tests | Postman, run with Newman | [The Newman command](#running-the-collection-with-newman) | 79 requests in the collection (82 sent, because the rate-limit test repeats) and 169 assertions | 0 failed | [newman-report.html](documents/testing-evidence/newman-report.html) and [newman-summary.png](documents/testing-evidence/newman-summary.png) |
+| Backend unit tests | Jest and Supertest | `npm test` in `backend` | 37 test cases in 8 suites | All pass | Replace the previous screenshot with the new test run before submission |
+| Frontend component tests | Vitest and Testing Library | `npm test` in `frontend` | 43 test cases in 12 files | All pass | Replace the previous screenshot with the new test run before submission |
+| API tests | Postman, run with Newman | [The Newman command](#running-the-collection-with-newman) | 81 defined requests and 174 assertions; the rate-limit request repeats | Rerun after setting up the database | Replace the previous Newman report and screenshot after the corrected run |
 | Manual end-to-end check | Browser | [The steps below](#manual-end-to-end-check) | The 9 screens of the flow from the brief | Works as described | [Screenshots](#screenshots) |
 
 A test case is one `it` or `test` block, a request is one HTTP call to the API, and an assertion is one check on a reply, so one request usually carries several assertions.
@@ -1394,23 +1428,23 @@ The screenshots follow the flow from the brief, on the running application conne
 
 *Figure 3: The client searches for "Logo". Only active gigs are returned, and the search text is length-limited and escaped on the server.*
 
-### Figure 4: Booking Confirmed
+### Figure 4: Pending Request and Freelancer Decision
 
-![The Booking Confirmed message with a transaction reference starting with TXN-](documents/screenshots/p2-04-booking-confirmed.png)
+**Evidence to recapture before submission:** show the client's new request with status `pending`, then the assigned freelancer's Received Bookings page with the **Accept** and **Reject** buttons. Do not reuse the old `p2-04-booking-confirmed.png`; it documents the incorrect automatic-confirmation flow that this correction replaced.
 
-*Figure 4: The booking is confirmed with a simulated payment. The amount came from the gig in the database, and the transaction has its own reference.*
+*Figure 4 should prove that the client cannot confirm the request and that the assigned freelancer makes the decision.*
 
 ### Figure 5: The Client's Bookings
 
 ![The My Bookings page](documents/screenshots/p2-05-my-bookings.png)
 
-*Figure 5: The client sees only their own bookings, with a Cancel button on each active one.*
+*Figure 5: The client sees only their own bookings and their current pending, confirmed, rejected or cancelled state. The client never receives Accept or Reject controls.*
 
 ### Figure 6: The Client's Payments
 
 ![The My payments page](documents/screenshots/p2-06-client-payments.png)
 
-*Figure 6: The payment recorded for the booking, with its reference, amount and the freelancer it went to.*
+*Figure 6: After freelancer acceptance, the client sees the payment recorded for the booking, with its reference, amount and the freelancer it went to. Before acceptance there is no transaction.*
 
 ### Figure 7: Role Restriction in the Frontend
 
@@ -1503,10 +1537,10 @@ bcrypt includes native code. Make sure a supported Node.js version is installed 
 5. **Tokens in `sessionStorage` can be read by an injected script.** The CSP and React's escaping make this unlikely, but an `httpOnly` cookie with CSRF protection would remove the risk.
 6. **Password storage and policy.** bcrypt only uses the first 72 bytes of a password and the API sets no maximum length, so anything beyond that is ignored. The policy still uses composition rules and does not check new passwords against a list of breached passwords, which current NIST guidance asks for (Temoshok et al., 2025). Argon2id, a length-based policy and a breached-password check are planned.
 7. **Email addresses are not verified.** Each email can only be registered once, but nothing proves that the person registering owns the address.
-8. **The CSP is only sent by Express.** The Vite development server does not send the security headers, so they must be checked on the built app at `https://localhost:5000`.
-9. **Self-signed certificate and HTTP fallback.** Browsers and Postman do not trust the local certificate by default, and in development the server falls back to HTTP if the certificate is missing. With `NODE_ENV=production` it stops instead.
+8. **Development and production headers differ.** The Vite development server does not apply the production nginx policy. CSP, HSTS and the other deployment headers must be demonstrated on the Docker application at `https://localhost:8443`.
+9. **Self-signed development certificate.** Browsers and Postman do not trust the local certificate by default. Docker redirects port `8080` to HTTPS on `8443`; the warning must be accepted only for local demonstration use.
 10. **Limited administration.** The administrator can deactivate and reactivate users, but cannot change roles, delete accounts or moderate gigs.
-11. **No separate security log.** Every request is logged, but login attempts, bookings and transactions do not have their own audit log yet. That logging is part of Part 3.
+11. **Cloud monitoring requires private configuration.** Structured request and security-event logs are emitted locally, but Axiom ingestion, the dashboard and the failed-login monitor work only after the group adds its private dataset and ingest token to the ignored `.env` file.
 12. **Development dependency advisories.** `npm audit` lists advisories in development-only tools (Jest, Newman and nodemon) that need major version upgrades to fix. `npm audit --omit=dev` reports none for the packages the API runs with. The upgrades are planned for the Part 3 dependency review.
 13. **Income months use UTC.** A payment made just after midnight South African time on the first day of a month is counted in the previous month.
 14. **`npm run clean` does not work on Windows** because it uses the Unix `rm -rf` command.

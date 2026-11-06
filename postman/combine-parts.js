@@ -109,7 +109,7 @@ if (!names.some((name) => /^setup$/i.test(name))) {
 }
 
 if (!variables.has('baseUrl') || variables.get('baseUrl').value === '') {
-  variables.set('baseUrl', { key: 'baseUrl', value: 'https://localhost:5000', type: 'string' });
+  variables.set('baseUrl', { key: 'baseUrl', value: 'https://localhost:8443', type: 'string' });
 }
 
 const combined = {
