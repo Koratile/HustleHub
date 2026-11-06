@@ -2,6 +2,7 @@ require('dotenv').config();
 const mongoose = require('mongoose');
 const User = require('../models/userModel');
 const { hashPassword } = require('../utils/password');
+const { logger, hashEmail } = require('../utils/logger');
 
 
 // Create the default admin account if it doesn't exist.
@@ -13,7 +14,7 @@ async function seedAdmin() {
   const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD;
 
   if (!ADMIN_PASSWORD) {
-    console.warn('ADMIN_PASSWORD not set. Skipping admin seed.');
+    logger.warn({ event: 'admin.seed.skipped' }, 'ADMIN_PASSWORD is not set. Skipping admin seed.');
     return null;
   }
 
@@ -26,7 +27,7 @@ async function seedAdmin() {
     });
 
     if (existing) {
-      console.log('Admin account already exists');
+      logger.info({ event: 'admin.seed.exists' }, 'Admin account already exists.');
       return existing;
     }
 
@@ -41,12 +42,14 @@ async function seedAdmin() {
       isActive: true,
     });
 
-    console.log('Admin account created');
-    console.log(`   Username: ${ADMIN_USERNAME}`);
-    console.log(`   Email:    ${ADMIN_EMAIL}`);
+    logger.info({
+      event: 'admin.seed.created',
+      userId: admin._id.toString(),
+      emailHash: hashEmail(ADMIN_EMAIL),
+    }, 'Admin account created.');
     return admin;
   } catch (error) {
-    console.error('Failed to seed admin:', error.message);
+    logger.error({ event: 'admin.seed.failed', err: error }, 'Failed to seed admin.');
     return null;
   }
 }

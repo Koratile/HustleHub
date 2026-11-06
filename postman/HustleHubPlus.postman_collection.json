@@ -2774,16 +2774,12 @@
 											"});",
 											"pm.test('Price comes from the database (1500), not the request', function () {",
 											"    pm.expect(body.data.booking.price).to.eql(1500);",
-											"    pm.expect(body.data.transaction.amount).to.eql(1500);",
 											"});",
-											"pm.test('A transaction with a unique reference was recorded', function () {",
-											"    pm.expect(body.data.transaction.reference).to.match(/^TXN-/);",
-											"    pm.expect(body.data.transaction.status).to.eql('completed');",
-											"    pm.expect(body.data.transaction.currency).to.eql('ZAR');",
+											"pm.test('Booking stays pending and no transaction is created yet', function () {",
+											"    pm.expect(body.data.booking.status).to.eql('pending');",
+											"    pm.expect(body.data.transaction).to.eql(undefined);",
 											"});",
-											"pm.collectionVariables.set('bookingId', body.data.booking._id);",
-											"pm.collectionVariables.set('transactionId', body.data.transaction._id);",
-											"pm.collectionVariables.set('transactionReference', body.data.transaction.reference);"
+											"pm.collectionVariables.set('bookingId', body.data.booking._id);"
 										]
 									}
 								}
@@ -2908,6 +2904,86 @@
 										"api",
 										"v1",
 										"bookings"
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "Client cannot accept their own booking (403)",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test('Status is 403', function () { pm.response.to.have.status(403); });",
+											"pm.test('No client confirmation is allowed', function () { pm.expect(pm.response.json().success).to.eql(false); });"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "PATCH",
+								"header": [
+									{
+										"key": "Authorization",
+										"value": "Bearer {{clientToken}}"
+									}
+								],
+								"url": {
+									"raw": "{{baseUrl}}/api/v1/bookings/{{bookingId}}/accept",
+									"host": [
+										"{{baseUrl}}"
+									],
+									"path": [
+										"api",
+										"v1",
+										"bookings",
+										"{{bookingId}}",
+										"accept"
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "Assigned freelancer accepts the booking (200)",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test('Status is 200', function () { pm.response.to.have.status(200); });",
+											"const body = pm.response.json();",
+											"pm.test('Freelancer acceptance confirms the booking', function () { pm.expect(body.data.booking.status).to.eql('confirmed'); });",
+											"pm.test('Acceptance creates the payment from the saved price', function () { pm.expect(body.data.transaction.amount).to.eql(1500); pm.expect(body.data.transaction.reference).to.match(/^TXN-/); });",
+											"pm.collectionVariables.set('transactionId', body.data.transaction._id);",
+											"pm.collectionVariables.set('transactionReference', body.data.transaction.reference);"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "PATCH",
+								"header": [
+									{
+										"key": "Authorization",
+										"value": "Bearer {{freelancerToken}}"
+									}
+								],
+								"url": {
+									"raw": "{{baseUrl}}/api/v1/bookings/{{bookingId}}/accept",
+									"host": [
+										"{{baseUrl}}"
+									],
+									"path": [
+										"api",
+										"v1",
+										"bookings",
+										"{{bookingId}}",
+										"accept"
 									]
 								}
 							},
@@ -3475,7 +3551,7 @@
 					]
 				}
 			],
-			"description": "Khumo's bookings: the price always comes from the database, every booking records a transaction, and each role only sees its own bookings and payments."
+			"description": "Khumo's bookings: the price always comes from the database, requests stay pending until the assigned freelancer accepts or rejects them, and each role only sees its own bookings and payments."
 		},
 		{
 			"id": "348a363b-86d1-5d24-99f2-709c550ff58f",
@@ -3674,18 +3750,18 @@
 					"item": [
 						{
 							"id": "fc0b3172-5e24-5f64-8139-df9dbe6ae5eb",
-							"name": "Cancelling the same booking twice is refused (400)",
+							"name": "Cancelling the same booking twice is refused (409)",
 							"event": [
 								{
 									"listen": "test",
 									"script": {
 										"type": "text/javascript",
 										"exec": [
-											"pm.test('Status is 400', function () {",
-											"    pm.response.to.have.status(400);",
+											"pm.test('Status is 409', function () {",
+											"    pm.response.to.have.status(409);",
 											"});",
-											"pm.test('Says the booking is already cancelled', function () {",
-											"    pm.expect(pm.response.json().message).to.include('already cancelled');",
+											"pm.test('Explains that a cancelled booking cannot be cancelled', function () {",
+											"    pm.expect(pm.response.json().message).to.include('cancelled booking cannot be cancelled');",
 											"});"
 										]
 									}
@@ -4788,7 +4864,7 @@
 	"variable": [
 		{
 			"key": "baseUrl",
-			"value": "https://localhost:5000",
+			"value": "https://localhost:8443",
 			"type": "string"
 		},
 		{

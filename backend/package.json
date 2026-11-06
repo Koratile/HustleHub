@@ -15,12 +15,13 @@
     "security": "npm audit",
     "security:fix": "npm audit fix",
     "clean": "rm -rf node_modules package-lock.json",
-    "docker:build": "docker build -f devops/Dockerfile -t hustlehub-backend .",
+    "docker:build": "docker build -t hustlehub-backend .",
     "docker:run": "docker run -p 5000:5000 --env-file .env hustlehub-backend",
-    "docker:compose": "docker-compose -f devops/docker-compose.yml up",
-    "docker:compose:down": "docker-compose -f devops/docker-compose.yml down",
+    "docker:compose": "docker compose -f ../docker-compose.yml up --build --wait",
+    "docker:compose:down": "docker compose -f ../docker-compose.yml down",
     "seed:admin": "node scripts/seedAdmin.js",
-    "test:db": "node scripts/test-connection.js"
+    "test:db": "node scripts/test-connection.js",
+    "verify:persistence": "node scripts/verifyPersistence.js"
   },
   "keywords": [
     "express",
@@ -34,6 +35,7 @@
   "author": "HustleHub+ Team",
   "license": "ISC",
   "dependencies": {
+    "@axiomhq/pino": "^2.0.0",
     "bcrypt": "^6.0.0",
     "cors": "^2.8.5",
     "dotenv": "^16.6.1",
@@ -45,7 +47,8 @@
     "hpp": "^0.2.3",
     "jsonwebtoken": "^9.0.2",
     "mongoose": "^9.11.1",
-    "morgan": "^1.10.0",
+    "pino": "^10.4.0",
+    "pino-http": "^11.0.0",
     "xss-clean": "^0.1.4"
   },
   "devDependencies": {

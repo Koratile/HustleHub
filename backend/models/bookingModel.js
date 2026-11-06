@@ -30,8 +30,10 @@ const bookingSchema = new mongoose.Schema(
     },
     status: {
       type: String,
-      enum: ['pending', 'confirmed', 'cancelled', 'completed'],
-      default: 'confirmed', // Simulated payments confirm immediately
+      enum: ['pending', 'confirmed', 'rejected', 'cancelled', 'completed'],
+      // A client only requests a booking. The freelancer who owns the gig must explicitly
+      // accept it before it is confirmed and before a payment record is created.
+      default: 'pending',
     },
     notes: {
       type: String,
@@ -55,6 +57,7 @@ bookingSchema.index({ client: 1, createdAt: -1 });
 bookingSchema.index({ freelancer: 1, createdAt: -1 });
 bookingSchema.index({ gig: 1 });
 bookingSchema.index({ status: 1 });
+bookingSchema.index({ freelancer: 1, status: 1, createdAt: -1 });
 
 /**
  * Does this booking belong to a given user (as the client or the freelancer)?

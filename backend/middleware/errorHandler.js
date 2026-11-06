@@ -3,6 +3,7 @@
 //   { success: false, message: '...', error: { code: '...' } }
 // Stack traces, file paths and the values people submitted never leave the server.
 // Unexpected errors are logged here so they can still be debugged.
+const { logEvent } = require('../utils/logger');
 
 // The code sent back when an error has a status but no code of its own.
 const CODES_BY_STATUS = {
@@ -85,11 +86,12 @@ const errorHandler = (err, req, res, next) => {
   }
 
   // Anything else is a bug or an outage: log the details here, send a general message back.
-  console.error('Unhandled error:', {
-    message: err.message,
-    stack: err.stack,
-    method: req.method,
-    url: req.originalUrl,
+  logEvent(req, 'error.unhandled', {
+    error: {
+      name: err.name,
+      message: err.message,
+      stack: err.stack,
+    },
   });
   return sendError(res, 500, 'INTERNAL_ERROR', 'An unexpected error occurred.');
 };

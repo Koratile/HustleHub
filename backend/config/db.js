@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { logger } = require('../utils/logger');
 
 /**
  * Connect to MongoDB (Atlas). server.js calls this before it starts listening, so the API never
@@ -10,8 +11,8 @@ const connectDB = async () => {
   // Every model is a Mongoose model now, so there is nothing to fall back to: without a
   // connection string each request would just hang for 10 seconds and fail.
   if (!MONGODB_URI) {
-    console.error('MONGODB_URI is not set in backend/.env, so the API cannot reach the database.');
-    console.error('Add the MongoDB connection string the group shared privately (never commit it).');
+    logger.fatal({ event: 'database.configuration.missing' },
+      'MONGODB_URI is not set, so the API cannot reach the database.');
     process.exit(1);
   }
 
@@ -20,20 +21,23 @@ const connectDB = async () => {
       serverSelectionTimeoutMS: 10000,
     });
 
-    console.log(`MongoDB connected: ${conn.connection.host}`);
-    console.log(`Database: ${conn.connection.name}`);
+    logger.info({
+      event: 'database.connected',
+      host: conn.connection.host,
+      database: conn.connection.name,
+    }, 'MongoDB connected.');
 
     mongoose.connection.on('error', (err) => {
-      console.error('MongoDB connection error:', err.message);
+      logger.error({ event: 'database.error', err }, 'MongoDB connection error.');
     });
 
     mongoose.connection.on('disconnected', () => {
-      console.warn('MongoDB disconnected');
+      logger.warn({ event: 'database.disconnected' }, 'MongoDB disconnected.');
     });
 
     return conn;
   } catch (error) {
-    console.error('MongoDB connection failed:', error.message);
+    logger.fatal({ event: 'database.connection_failed', err: error }, 'MongoDB connection failed.');
     process.exit(1);
   }
 };
@@ -44,9 +48,9 @@ const connectDB = async () => {
 const disconnectDB = async () => {
   try {
     await mongoose.connection.close();
-    console.log('MongoDB connection closed');
+    logger.info({ event: 'database.closed' }, 'MongoDB connection closed.');
   } catch (error) {
-    console.error('Error closing MongoDB connection:', error.message);
+    logger.error({ event: 'database.close_failed', err: error }, 'Error closing MongoDB connection.');
   }
 };
 
