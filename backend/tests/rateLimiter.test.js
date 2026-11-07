@@ -6,6 +6,13 @@ jest.mock('../models/userModel', () => ({
   findOne: jest.fn(() => ({ select: jest.fn().mockResolvedValue(null) })),
 }));
 
+// Mock the LoginAttempt model so the test doesn't try to hit the database for lockout checks
+jest.mock('../models/loginAttemptModel', () => ({
+  findOne: jest.fn().mockResolvedValue(null),
+  findOneAndUpdate: jest.fn().mockResolvedValue({ attempts: 1 }),
+  deleteOne: jest.fn().mockResolvedValue({}),
+}));
+
 describe('authentication rate limiting', () => {
   let app;
 
@@ -34,10 +41,13 @@ describe('authentication rate limiting', () => {
       password: 'SecurePass!2026',
     };
 
+    // 1st attempt
     await request(app).post('/api/v1/auth/login').send(credentials).expect(401);
 
+    // 2nd attempt
     await request(app).post('/api/v1/auth/login').send(credentials).expect(401);
 
+    // 3rd attempt should hit the rate limiter (limit is set to 2)
     const limited = await request(app).post('/api/v1/auth/login').send(credentials).expect(429);
 
     expect(limited.body).toEqual({

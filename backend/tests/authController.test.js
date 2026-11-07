@@ -1,18 +1,30 @@
-// Register, login and logout, tested without a database: the User model and the password
-// helpers are replaced by stand-ins, so each test controls exactly what the "database" returns.
+// Register, login and logout, tested without a database: the User model, the LoginAttempt model 
+// and the password helpers are replaced by stand-ins.
 jest.mock('../models/userModel', () => ({
   findOne: jest.fn(),
   create: jest.fn(),
   updateOne: jest.fn(),
   findById: jest.fn(),
 }));
+
+jest.mock('../models/loginAttemptModel', () => ({
+  findOne: jest.fn(),
+  findOneAndUpdate: jest.fn(),
+  deleteOne: jest.fn(),
+}));
+
 jest.mock('../utils/password', () => ({
   hashPassword: jest.fn(async () => 'hashed-password'),
   verifyPassword: jest.fn(),
 }));
+
 jest.mock('../utils/token', () => ({ generateToken: jest.fn(() => 'signed.jwt.token') }));
 
+jest.mock('../utils/pwnedApi', () => ({ isPasswordBreached: jest.fn() }));
+
 const User = require('../models/userModel');
+const LoginAttempt = require('../models/loginAttemptModel');
+const { isPasswordBreached } = require('../utils/pwnedApi');
 const { hashPassword, verifyPassword } = require('../utils/password');
 const { register, login, logout, getMe } = require('../controllers/authController');
 
@@ -26,6 +38,7 @@ function fakeResponse() {
     res.body = payload;
     return res;
   });
+  res.set = jest.fn(); // For Retry-After header
   return res;
 }
 
@@ -65,8 +78,20 @@ describe('register', () => {
     expect(res.body.error.code).toBe('USERNAME_TAKEN');
   });
 
+  test('refuses a breached password (422)', async () => {
+    User.findOne.mockReturnValue({ lean: async () => null });
+    isPasswordBreached.mockResolvedValue(true);
+    const res = fakeResponse();
+
+    await register({ body: { username: 'New', email: 'new@example.com', password: 'Password123', role: 'client' } }, res, jest.fn());
+
+    expect(res.statusCode).toBe(422);
+    expect(res.body.error.code).toBe('PASSWORD_BREACHED');
+  });
+
   test('stores a hashed password, never the plain one, and replies 201 without the hash', async () => {
     User.findOne.mockReturnValue({ lean: async () => null });
+    isPasswordBreached.mockResolvedValue(false);
     User.create.mockResolvedValue(userDocument());
     const res = fakeResponse();
 
@@ -89,7 +114,21 @@ describe('register', () => {
 describe('login', () => {
   afterEach(() => jest.clearAllMocks());
 
+  test('locks out an account after 5 failed attempts (429)', async () => {
+    // Mock an active lockout
+    LoginAttempt.findOne.mockResolvedValue({ lockedUntil: new Date(Date.now() + 10000) });
+    const res = fakeResponse();
+
+    await login({ body: { email: 'thandi@example.com', password: 'wrong' } }, res, jest.fn());
+
+    expect(res.statusCode).toBe(429);
+    expect(res.body.error.code).toBe('LOGIN_LOCKED');
+  });
+
   test('gives the same 401 for an unknown email as for a wrong password', async () => {
+    LoginAttempt.findOne.mockResolvedValue(null); // No lockout
+    LoginAttempt.findOneAndUpdate.mockResolvedValue({ attempts: 1 });
+
     User.findOne.mockReturnValue({ select: async () => null });
     verifyPassword.mockResolvedValue(false);
     const unknown = fakeResponse();
@@ -108,6 +147,7 @@ describe('login', () => {
   });
 
   test('refuses a deactivated account (403)', async () => {
+    LoginAttempt.findOne.mockResolvedValue(null);
     User.findOne.mockReturnValue({ select: async () => userDocument({ isActive: false }) });
     verifyPassword.mockResolvedValue(true);
     const res = fakeResponse();
@@ -119,6 +159,9 @@ describe('login', () => {
   });
 
   test('returns a token and the safe user details on success', async () => {
+    LoginAttempt.findOne.mockResolvedValue(null);
+    LoginAttempt.deleteOne.mockResolvedValue({});
+    
     const user = userDocument();
     User.findOne.mockReturnValue({ select: async () => user });
     verifyPassword.mockResolvedValue(true);
