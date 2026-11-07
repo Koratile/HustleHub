@@ -1,12 +1,10 @@
 const request = require('supertest');
 
-// Login looks the user up in MongoDB. The User model is swapped for a stand-in so the test needs
-// no database: nobody has this email, so every attempt is a normal 401 until the limit kicks in.
+// Mock the models BEFORE requiring the app
 jest.mock('../models/userModel', () => ({
   findOne: jest.fn(() => ({ select: jest.fn().mockResolvedValue(null) })),
 }));
 
-// Mock the LoginAttempt model so the test doesn't try to hit the database for lockout checks
 jest.mock('../models/loginAttemptModel', () => ({
   findOne: jest.fn().mockResolvedValue(null),
   findOneAndUpdate: jest.fn().mockResolvedValue({ attempts: 1 }),
@@ -17,15 +15,13 @@ describe('authentication rate limiting', () => {
   let app;
 
   beforeAll(() => {
-    // Use a small limit so the test proves the auth limiter is wired without
-    // sending 21 requests. The production/default value remains 20.
     process.env.NODE_ENV = 'test';
     process.env.JWT_SECRET = 'test-secret-that-is-longer-than-thirty-two-characters';
     process.env.RATE_LIMIT_MAX_REQUESTS = '100';
     process.env.AUTH_RATE_LIMIT_MAX_REQUESTS = '2';
     process.env.AUTH_RATE_LIMIT_WINDOW_MS = '900000';
 
-    jest.resetModules();
+    // Require the app AFTER the mocks are fully registered
     app = require('../app');
   });
 
