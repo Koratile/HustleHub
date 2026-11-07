@@ -1,4 +1,5 @@
 const User = require('../models/userModel');
+const { logEvent } = require('../utils/logger');
 
 const ALLOWED_ROLES = ['client', 'freelancer', 'admin'];
 
@@ -100,6 +101,11 @@ exports.deactivateUser = async (req, res, next) => {
     user.tokenVersion = (user.tokenVersion || 0) + 1;
     await user.save({ validateBeforeSave: false });
 
+    logEvent(req, 'admin.user.deactivated', {
+      targetUserId: user._id.toString(),
+      targetRole: user.role,
+    });
+
     return res.status(200).json({
       success: true,
       message: `User ${user.username} deactivated`,
@@ -133,6 +139,11 @@ exports.activateUser = async (req, res, next) => {
     // Intentionally do NOT reset tokenVersion — tokens issued before the
     // deactivation must remain invalid, forcing the user to log in fresh.
     await user.save({ validateBeforeSave: false });
+
+    logEvent(req, 'admin.user.activated', {
+      targetUserId: user._id.toString(),
+      targetRole: user.role,
+    });
 
     return res.status(200).json({
       success: true,

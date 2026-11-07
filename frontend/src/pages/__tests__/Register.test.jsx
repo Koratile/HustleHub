@@ -21,7 +21,8 @@ describe('Register page', () => {
     render(<MemoryRouter><Register /></MemoryRouter>);
     expect(screen.getByLabelText(/username/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/email/i)).toBeInTheDocument();
-    expect(screen.getByLabelText(/password/i)).toBeInTheDocument();
+    expect(screen.getByLabelText('Password', { exact: true })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Show password' })).toBeInTheDocument();
     expect(screen.getByLabelText(/i am a/i)).toBeInTheDocument();
   });
 
@@ -32,7 +33,7 @@ describe('Register page', () => {
 
     fireEvent.change(screen.getByLabelText(/username/i), { target: { value: 'testuser' } });
     fireEvent.change(screen.getByLabelText(/email/i), { target: { value: 'test@test.local' } });
-    fireEvent.change(screen.getByLabelText(/password/i), { target: { value: 'StrongPass123!Aa' } });
+    fireEvent.change(screen.getByLabelText('Password', { exact: true }), { target: { value: 'StrongPass123!Aa' } });
     fireEvent.click(screen.getByRole('button', { name: /register/i }));
 
     await waitFor(() => {
@@ -53,7 +54,7 @@ describe('Register page', () => {
 
     fireEvent.change(screen.getByLabelText(/username/i), { target: { value: 'testuser' } });
     fireEvent.change(screen.getByLabelText(/email/i), { target: { value: 'test@test.local' } });
-    fireEvent.change(screen.getByLabelText(/password/i), { target: { value: 'StrongPass123!Aa' } });
+    fireEvent.change(screen.getByLabelText('Password', { exact: true }), { target: { value: 'StrongPass123!Aa' } });
     fireEvent.click(screen.getByRole('button', { name: /register/i }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent(/already registered/i);

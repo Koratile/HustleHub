@@ -34,6 +34,16 @@ export default function Bookings() {
     }
   };
 
+  const handleDecision = async (id, decision) => {
+    if (!window.confirm(`${decision === 'accept' ? 'Accept' : 'Reject'} this booking?`)) return;
+    try {
+      await api.patch(`/bookings/${id}/${decision}`);
+      fetchBookings();
+    } catch (err) {
+      alert(err.response?.data?.message || `Could not ${decision} booking`);
+    }
+  };
+
   if (loading) return <div className="loading">Loading bookings...</div>;
   if (error) return <div className="error">{error}</div>;
 
@@ -69,8 +79,14 @@ export default function Bookings() {
                 </p>
               )}
 
-              {isClient && b.status !== 'cancelled' && (
+              {isClient && ['pending', 'confirmed'].includes(b.status) && (
                 <button onClick={() => handleCancel(b._id)}>Cancel</button>
+              )}
+              {isFreelancer && b.status === 'pending' && (
+                <div className="booking-actions">
+                  <button onClick={() => handleDecision(b._id, 'accept')}>Accept</button>
+                  <button onClick={() => handleDecision(b._id, 'reject')}>Reject</button>
+                </div>
               )}
             </div>
           ))}

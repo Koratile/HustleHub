@@ -1,3 +1,6 @@
+jest.mock('../utils/logger', () => ({ logEvent: jest.fn() }));
+
+const { logEvent } = require('../utils/logger');
 const { errorHandler } = require('../middleware/errorHandler');
 
 // A small stand-in for Express's response object that records what the handler sends.
@@ -107,7 +110,6 @@ describe('central error handler', () => {
   });
 
   test('unexpected errors give a general 500 and the details stay in the server log', () => {
-    const log = jest.spyOn(console, 'error').mockImplementation(() => {});
     const err = new Error('connect ECONNREFUSED 127.0.0.1:27017 in C:\\secret\\db.js');
 
     const { res } = handle(err);
@@ -118,8 +120,9 @@ describe('central error handler', () => {
       message: 'An unexpected error occurred.',
       error: { code: 'INTERNAL_ERROR' },
     });
-    expect(log).toHaveBeenCalled();
-    log.mockRestore();
+    expect(logEvent).toHaveBeenCalledWith(req, 'error.unhandled', expect.objectContaining({
+      error: expect.objectContaining({ message: err.message, stack: err.stack }),
+    }));
   });
 
   test('hands the error back to Express if the response has already started', () => {

@@ -3,6 +3,9 @@ node_modules/
 *.pem
 logs/
 coverage/
+dist/
+uploads/
+*.log
 
 # OS and IDE files
 .DS_Store

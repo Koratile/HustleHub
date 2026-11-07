@@ -1,4 +1,5 @@
 const Gig = require('../models/gigModel');
+const { logEvent } = require('../utils/logger');
 
 const EDITABLE_FIELDS = ['title', 'description', 'category', 'price', 'deliveryTime'];
 
@@ -113,6 +114,12 @@ exports.createGig = async (req, res, next) => {
       freelancer: req.user.id,
     });
 
+    logEvent(req, 'gig.created', {
+      gigId: gig._id.toString(),
+      category: gig.category,
+      price: gig.price,
+    });
+
     return res.status(201).json({
       success: true,
       message: 'Gig created successfully.',
@@ -138,6 +145,11 @@ exports.updateGig = async (req, res, next) => {
     Object.assign(gig, pickGigFields(req.body));
     await gig.save();
 
+    logEvent(req, 'gig.updated', {
+      gigId: gig._id.toString(),
+      changedFields: Object.keys(pickGigFields(req.body)),
+    });
+
     return res.json({
       success: true,
       message: 'Gig updated successfully.',
@@ -161,6 +173,8 @@ exports.deleteGig = async (req, res, next) => {
       gig.isActive = false;
       gig.deletedAt = new Date();
       await gig.save();
+
+      logEvent(req, 'gig.deleted', { gigId: gig._id.toString() });
     }
 
     return res.json({
