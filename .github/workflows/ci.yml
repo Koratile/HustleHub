@@ -74,13 +74,13 @@ jobs:
       - name: Set up Docker Compose
         run: docker compose version
 
-      - name: Generate Dummy Env for CI
+      - name: Create dummy .env for CI
         run: |
-          cd backend
-          cp .env.example .env
-          echo "JWT_SECRET=ci-test-secret-32-characters-long" >> .env
-          echo "ADMIN_PASSWORD=AdminPass123!" >> .env
-          echo "MONGODB_URI=mongodb://mongo:27017/hustlehub" >> .env
+          echo "JWT_SECRET=ci-test-secret-that-is-long-enough-12345" >> .env
+          echo "ADMIN_EMAIL=admin@test.com" >> .env
+          echo "ADMIN_PASSWORD=TestPassword123!" >> .env
+          echo "MONGODB_URI=mongodb://localhost:27017/test" >> .env
+          echo "PORT=5000" >> .env
           
       - name: Start stack with Docker Compose
         run: docker compose up -d --build
