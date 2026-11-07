@@ -1,4 +1,6 @@
+const crypto = require('crypto');
 const User = require('../models/userModel');
+const LoginAttempt = require('../models/loginAttemptModel');
 const { hashPassword, verifyPassword } = require('../utils/password');
 const { generateToken } = require('../utils/token');
 
@@ -7,8 +9,17 @@ const { generateToken } = require('../utils/token');
 // response time doesn't reveal which emails are registered.
 const DUMMY_PASSWORD_HASH = '$2b$12$RvDosu/Smb225xGQ0Hd86.S3acF3CVsVjepBxcRW3zAYfLWZLyuGy';
 
+// Brute-force lockout policy
+const MAX_ATTEMPTS = 5;
+const LOCKOUT_MS = 15 * 60 * 1000; // 15 minutes
+
 const sendError = (res, status, code, message) =>
   res.status(status).json({ success: false, message, error: { code } });
+
+const normalizeEmail = (email) => String(email).trim().toLowerCase();
+
+const hashEmail = (email) =>
+  crypto.createHash('sha256').update(normalizeEmail(email)).digest('hex');
 
 // POST /api/v1/auth/register
 // The validation middleware has already checked the username, email, password policy and role
@@ -17,7 +28,7 @@ exports.register = async (req, res, next) => {
   try {
     const { username, email, password, role = 'client' } = req.body;
     const usernameKey = String(username).trim().toLowerCase();
-    const emailKey = String(email).trim().toLowerCase();
+    const emailKey = normalizeEmail(email);
 
     // Duplicate check on both fields. The unique indexes in the User model are the safety net if
     // two identical requests arrive at the same moment (the error handler turns that into a 409).
@@ -51,22 +62,68 @@ exports.register = async (req, res, next) => {
 exports.login = async (req, res, next) => {
   try {
     const { email, password } = req.body;
+    const emailKey = normalizeEmail(email);
+    const emailHash = hashEmail(email);
+
+    // 1. Check for an active lockout BEFORE touching the user lookup, so a locked account
+    //    behaves identically whether or not the email exists.
+    const attemptRecord = await LoginAttempt.findOne({ emailHash });
+    if (attemptRecord && attemptRecord.lockedUntil && attemptRecord.lockedUntil > Date.now()) {
+      const minutesLeft = Math.max(1, Math.ceil((attemptRecord.lockedUntil - Date.now()) / 60000));
+      res.set('Retry-After', String(minutesLeft * 60));
+      return res.status(429).json({
+        success: false,
+        message: `Too many failed attempts. Try again in ${minutesLeft} minute${minutesLeft === 1 ? '' : 's'}.`,
+        error: { code: 'LOGIN_LOCKED' },
+      });
+    }
 
     // password has select: false in the model, so it has to be asked for here
-    const user = await User.findOne({ email: String(email).trim().toLowerCase() }).select('+password');
+    const user = await User.findOne({ email: emailKey }).select('+password');
+
+    // Always run one bcrypt comparison, real hash or dummy, to keep timing constant
     const passwordMatches = await verifyPassword(password, user ? user.password : DUMMY_PASSWORD_HASH);
 
-    // One message for both cases, so the reply doesn't say whether the email exists
+    // 2. Failed login (unknown user OR wrong password): record the attempt atomically
     if (!user || !passwordMatches) {
+      const now = Date.now();
+      // Atomic increment so concurrent failures can't clobber each other. If the record is
+      // currently locked we still don't extend the lock — it was already rejected above.
+      const updated = await LoginAttempt.findOneAndUpdate(
+        { emailHash, $or: [{ lockedUntil: null }, { lockedUntil: { $lte: new Date(now) } }] },
+        {
+          $inc: { attempts: 1 },
+          $setOnInsert: { emailHash },
+        },
+        { upsert: true, new: true }
+      );
+
+      // On the 5th (or later) failure, set the lockout window
+      if (updated && updated.attempts >= MAX_ATTEMPTS && !updated.lockedUntil) {
+        updated.lockedUntil = new Date(now + LOCKOUT_MS);
+        await updated.save();
+      }
+
+      // logEvent(req, 'auth.login.failed', { emailHash });
+
+      // Identical reply whether the email exists or not (prevents user enumeration)
       return sendError(res, 401, 'INVALID_CREDENTIALS', 'Invalid email or password.');
     }
 
+    // 3. Password is correct — check account state
     if (!user.isActive) {
       return sendError(res, 403, 'ACCOUNT_DEACTIVATED', 'Your account has been deactivated.');
     }
 
+    // Success: clear the lockout counter for this email
+    if (attemptRecord) {
+      await LoginAttempt.deleteOne({ emailHash });
+    }
+
     user.lastLogin = new Date();
     await user.save({ validateBeforeSave: false });
+
+    // logEvent(req, 'auth.login.succeeded', { userId: user._id });
 
     return res.json({
       success: true,
