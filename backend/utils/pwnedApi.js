@@ -12,7 +12,8 @@ async function isPasswordBreached(password) {
   try {
     const response = await fetch(`https://api.pwnedpasswords.com/range/${prefix}`, {
       headers: { 'Add-Padding': 'true' },
-      signal: AbortSignal.timeout(3000), // 3-second timeout
+    //------TIMEOUT: 3 SECONDS-------//
+      signal: AbortSignal.timeout(3000), 
     });
 
     if (!response.ok) return false; // Fail open
@@ -23,12 +24,13 @@ async function isPasswordBreached(password) {
     for (const line of lines) {
       const [hashSuffix, count] = line.split(':');
       if (hashSuffix === suffix && parseInt(count, 10) > 0) {
-        return true; // Password is breached
+       //---PASSWORD BREACHED---//
+        return true; 
       }
     }
     return false;
   } catch (error) {
-    // Fail open: if HIBP is down, allow registration
+    //--FAIL OPEN: HIBP API UNAVAILABLE--//
     console.warn('HIBP API unavailable, allowing registration.');
     return false;
   }
