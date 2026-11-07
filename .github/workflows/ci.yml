@@ -83,7 +83,7 @@ jobs:
           echo "PORT=5000" >> .env
           
       - name: Start stack with Docker Compose
-        run: docker compose up -d --build
+        run: docker compose up -d --build --wait
         
       - name: Wait for services to be ready
         run: sleep 15
