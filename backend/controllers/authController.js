@@ -3,6 +3,7 @@ const User = require('../models/userModel');
 const LoginAttempt = require('../models/loginAttemptModel');
 const { hashPassword, verifyPassword } = require('../utils/password');
 const { generateToken } = require('../utils/token');
+const { isPasswordBreached } = require('../utils/pwnedApi');
 
 // A real bcrypt hash of a throwaway string. When nobody has the email, login still runs one
 // bcrypt comparison against this, so a wrong email takes as long as a wrong password and the
@@ -38,6 +39,26 @@ exports.register = async (req, res, next) => {
         return sendError(res, 409, 'EMAIL_TAKEN', 'That email is already registered.');
       }
       return sendError(res, 409, 'USERNAME_TAKEN', 'That username is already taken.');
+    }
+
+    // HIBP breach check. Fail-open: if the HIBP API errors or times out, we don't block
+    // registration — isPasswordBreached is expected to resolve false on failure, and this
+    // try/catch is a belt-and-braces guard in case it throws.
+    let breached = false;
+    try {
+      breached = await isPasswordBreached(password);
+    } catch (err) {
+      // Log but don't fail the request
+      // logEvent(req, 'auth.register.hibp_error', { message: err.message });
+      breached = false;
+    }
+    if (breached) {
+      return sendError(
+        res,
+        422,
+        'PASSWORD_BREACHED',
+        'This password has appeared in a data breach. Please choose a stronger one.'
+      );
     }
 
     const user = await User.create({
