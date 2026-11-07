@@ -5,8 +5,6 @@ import FormField from '../components/FormField.jsx';
 import PasswordField from '../components/PasswordField.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 
-// A basic working login so the whole team can sign in while building their pages.
-// Owner: Arlo, who will finish it (full validation and messages).
 export default function LoginPage() {
   const { user, login, notice } = useAuth();
   const navigate = useNavigate();
@@ -26,16 +24,20 @@ export default function LoginPage() {
   const handleSubmit = async (event) => {
     event.preventDefault();
     setError('');
+    
     if (!form.email.trim() || !form.password) {
       setError('Enter your email and password.');
       return;
     }
+    
     setSubmitting(true);
     try {
       await login(form.email.trim(), form.password);
       navigate(destination, { replace: true });
     } catch (err) {
-      setError(err.message);
+      //--DISPLAY SECURITY ERROR MESSAGE--//
+      const message = err.response?.data?.message || err.message || 'Login failed. Please try again.';
+      setError(message);
       setSubmitting(false);
     }
   };
@@ -49,7 +51,10 @@ export default function LoginPage() {
       </div>
       {location.state?.justRegistered && <Alert type="success">Account created. You can log in now.</Alert>}
       {notice && <Alert type="info">{notice}</Alert>}
-      <Alert>{error}</Alert>
+      
+      {/* This Alert component will now show the lockout message from the server */}
+      {error && <Alert type="error">{error}</Alert>}
+      
       <form onSubmit={handleSubmit} noValidate>
         <FormField
           label="Email"
