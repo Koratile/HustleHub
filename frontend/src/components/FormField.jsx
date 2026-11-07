@@ -1,5 +1,5 @@
-// A labelled input with room for an error message underneath, so every form in the app
-// looks and behaves the same. Use as="textarea" or as="select" (with options) when needed.
+// A labelled input with room for a hint and an error message underneath, so every form in the
+// app looks and behaves the same. Use as="textarea" or as="select" (with options) when needed.
 export default function FormField({
   label,
   name,
@@ -7,18 +7,20 @@ export default function FormField({
   value,
   onChange,
   error,
+  hint,
   as = 'input',
   options = [],
   ...rest
 }) {
   const id = `field-${name}`;
+  const describedBy = [hint && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(' ');
   const shared = {
     id,
     name,
     value,
     onChange,
     'aria-invalid': error ? 'true' : 'false',
-    'aria-describedby': error ? `${id}-error` : undefined,
+    'aria-describedby': describedBy || undefined,
     ...rest,
   };
 
@@ -43,6 +45,11 @@ export default function FormField({
     <div className="form-field">
       <label htmlFor={id}>{label}</label>
       {control}
+      {hint && (
+        <p id={`${id}-hint`} className="field-hint">
+          {hint}
+        </p>
+      )}
       {error && (
         <p id={`${id}-error`} className="field-error">
           {error}

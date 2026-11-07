@@ -23,7 +23,7 @@ export default function NavBar() {
           {user.role === 'freelancer' && <NavLink to="/freelancer/gigs">My gigs</NavLink>}
           <NavLink to="/bookings">Bookings</NavLink>
           <NavLink to="/transactions">Payments</NavLink>
-          {user.role === 'freelancer' && <NavLink to="/freelancer/income">Income</NavLink>}
+          {user.role === 'freelancer' && <NavLink to="/freelancer/income">Income and tax</NavLink>}
           {user.role === 'admin' && <NavLink to="/admin/users">Users</NavLink>}
           <span className="nav-user">
             {user.username} ({user.role})

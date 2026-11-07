@@ -31,16 +31,24 @@ export default function Register() {
     } catch (err) {
       const data = err.response?.data;
 
-      if (data?.errors && Array.isArray(data.errors)) {
-        // Validation errors from express-validator
+      //---DISPLAY SECURITY ERROR MESSAGE---//--- Handle the PASSWORD_BREACHED error specifically
+      
+      if (data?.error?.code === 'PASSWORD_BREACHED') {
+        setError('This password has appeared in a data breach. Please choose a different one.');
+      } 
+      // Handle standard express-validator errors
+      else if (data?.errors && Array.isArray(data.errors)) {
         const map = {};
         data.errors.forEach((e) => {
           map[e.field] = e.message;
         });
         setFieldErrors(map);
+        setError('Please fix the errors below.');
+      } 
+      // Handle other errors (e.g., duplicate email)
+      else {
+        setError(data?.message || 'Registration failed. Please try again.');
       }
-
-      setError(data?.message || 'Registration failed. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -91,7 +99,8 @@ export default function Register() {
             required
           />
           {fieldErrors.password && <span className="field-error">{fieldErrors.password}</span>}
-          <small>Must be 12+ characters with uppercase, lowercase, number and special character.</small>
+          {/* Updated hint to match NIST rules (15 chars) */}
+          <small>Must be at least 15 characters long.</small>
         </div>
 
         <div className="form-group">

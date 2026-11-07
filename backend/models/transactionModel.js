@@ -54,12 +54,6 @@ const transactionSchema = new mongoose.Schema(
       required: [true, 'A transaction must have a reference.'],
       unique: true,
     },
-    // For Part 3: tax calculations
-    taxEstimate: {
-      type: Number,
-      default: 0,
-      min: 0,
-    },
     processedAt: {
       type: Date,
       default: Date.now,

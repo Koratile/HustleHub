@@ -1,5 +1,6 @@
 import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
+import { noIncomeTax } from '../test/taxFixtures.js';
 import { mockApi, renderApp, signInAs, users } from '../test/testUtils.jsx';
 
 const incomeReply = {
@@ -7,6 +8,7 @@ const incomeReply = {
     status: 200,
     body: { success: true, data: { totalEarned: 0, paidBookings: 0, byGig: [], byMonth: [] } },
   },
+  'GET /api/v1/income/tax': { status: 200, body: { success: true, data: noIncomeTax } },
 };
 
 describe('page protection', () => {
@@ -25,7 +27,7 @@ describe('page protection', () => {
   it('lets a freelancer open the income page', async () => {
     mockApi({ ...signInAs(users.freelancer), ...incomeReply });
     renderApp('/freelancer/income');
-    expect(await screen.findByRole('heading', { name: 'My income' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Income and tax' })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Access denied' })).not.toBeInTheDocument();
   });
 
