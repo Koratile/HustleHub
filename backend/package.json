@@ -61,6 +61,10 @@
     "prettier": "^3.3.3",
     "supertest": "^7.0.0"
   },
+  "jest": {
+    "setupFiles": ["<rootDir>/tests/setup.js"],
+    "testEnvironment": "node"
+  },
   "engines": {
     "node": ">=20.19.0",
     "npm": ">=8.0.0"
