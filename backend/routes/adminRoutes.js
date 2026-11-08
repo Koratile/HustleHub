@@ -1,11 +1,9 @@
 const express = require('express');
+const router = express.Router();
 const { listUsers, getUser, deactivateUser, activateUser } = require('../controllers/adminController');
 const authMiddleware = require('../middleware/authMiddleware');
 const { authorize } = require('../middleware/authMiddleware');
 
-const router = express.Router();
-
-// Fail fast if a handler name doesn't match the controller export
 [
   ['listUsers', listUsers],
   ['getUser', getUser],
@@ -17,7 +15,6 @@ const router = express.Router();
   }
 });
 
-// Every admin route requires a valid token and the admin role
 router.use(authMiddleware);
 router.use(authorize('admin'));
 
