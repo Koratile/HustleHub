@@ -100,7 +100,7 @@ export default function Register() {
           autoComplete="new-password"
           required
           error={fieldErrors.password}
-          hint="Use 15–64 characters."
+          hint="Use 12+ characters with uppercase, lowercase, a number and a special character."
         />
 
         <div className="form-group">

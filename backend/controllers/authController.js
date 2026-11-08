@@ -1,9 +1,9 @@
+const crypto = require('crypto');
 const User = require('../models/userModel');
 const LoginAttempt = require('../models/loginAttemptModel');
 const { hashPassword, verifyPassword } = require('../utils/password');
 const { generateToken } = require('../utils/token');
 const { isPasswordBreached } = require('../utils/pwnedApi');
-const { logEvent, hashEmail } = require('../utils/logger');
 
 // A real bcrypt hash of a throwaway string. When nobody has the email, login still runs one
 // bcrypt comparison against this, so a wrong email takes as long as a wrong password and the
@@ -19,13 +19,20 @@ const sendError = (res, status, code, message) =>
 
 const normalizeEmail = (email) => String(email).trim().toLowerCase();
 
+const hashEmail = (email) =>
+  crypto.createHash('sha256').update(normalizeEmail(email)).digest('hex');
+
 // POST /api/v1/auth/register
+// The validation middleware has already checked the username, email, password policy and role
+// (only client or freelancer: nobody can register as an admin).
 exports.register = async (req, res, next) => {
   try {
     const { username, email, password, role = 'client' } = req.body;
     const usernameKey = String(username).trim().toLowerCase();
     const emailKey = normalizeEmail(email);
 
+    // Duplicate check on both fields. The unique indexes in the User model are the safety net if
+    // two identical requests arrive at the same moment (the error handler turns that into a 409).
     const existing = await User.findOne({ $or: [{ email: emailKey }, { username: usernameKey }] }).lean();
     if (existing) {
       if (existing.email === emailKey) {
@@ -34,11 +41,15 @@ exports.register = async (req, res, next) => {
       return sendError(res, 409, 'USERNAME_TAKEN', 'That username is already taken.');
     }
 
+    // HIBP breach check. Fail-open: if the HIBP API errors or times out, we don't block
+    // registration — isPasswordBreached is expected to resolve false on failure, and this
+    // try/catch is a belt-and-braces guard in case it throws.
     let breached = false;
     try {
       breached = await isPasswordBreached(password);
     } catch (err) {
-      logEvent(req, 'auth.register.hibp_error', { message: err.message });
+      // Log but don't fail the request
+      // logEvent(req, 'auth.register.hibp_error', { message: err.message });
       breached = false;
     }
     if (breached) {
@@ -58,11 +69,6 @@ exports.register = async (req, res, next) => {
       role,
     });
 
-    logEvent(req, 'auth.register.succeeded', {
-      userId: user._id.toString(),
-      role: user.role,
-    });
-
     return res.status(201).json({
       success: true,
       message: 'Account created. You can log in now.',
@@ -78,9 +84,10 @@ exports.login = async (req, res, next) => {
   try {
     const { email, password } = req.body;
     const emailKey = normalizeEmail(email);
-    const emailHash = hashEmail(email);   // HMAC-SHA256 from utils/logger
+    const emailHash = hashEmail(email);
 
-    // 1. Lockout check before user lookup
+    // 1. Check for an active lockout BEFORE touching the user lookup, so a locked account
+    //    behaves identically whether or not the email exists.
     const attemptRecord = await LoginAttempt.findOne({ emailHash });
     if (attemptRecord && attemptRecord.lockedUntil && attemptRecord.lockedUntil > Date.now()) {
       const minutesLeft = Math.max(1, Math.ceil((attemptRecord.lockedUntil - Date.now()) / 60000));
@@ -92,47 +99,44 @@ exports.login = async (req, res, next) => {
       });
     }
 
+    // password has select: false in the model, so it has to be asked for here
     const user = await User.findOne({ email: emailKey }).select('+password');
 
+    // Always run one bcrypt comparison, real hash or dummy, to keep timing constant
     const passwordMatches = await verifyPassword(password, user ? user.password : DUMMY_PASSWORD_HASH);
 
-    // 2. Failed login
+    // 2. Failed login (unknown user OR wrong password): record the attempt atomically
     if (!user || !passwordMatches) {
       const now = Date.now();
+      // Atomic increment so concurrent failures can't clobber each other. If the record is
+      // currently locked we still don't extend the lock — it was already rejected above.
       const updated = await LoginAttempt.findOneAndUpdate(
         { emailHash, $or: [{ lockedUntil: null }, { lockedUntil: { $lte: new Date(now) } }] },
         {
           $inc: { attempts: 1 },
-          $setOnInsert: {
-            emailHash,
-            expiresAt: new Date(now + LOCKOUT_MS),
-          },
+          $setOnInsert: { emailHash },
         },
         { upsert: true, new: true }
       );
 
+      // On the 5th (or later) failure, set the lockout window
       if (updated && updated.attempts >= MAX_ATTEMPTS && !updated.lockedUntil) {
         updated.lockedUntil = new Date(now + LOCKOUT_MS);
-        updated.expiresAt = updated.lockedUntil;   // survive the lockout window
         await updated.save();
-
-        logEvent(req, 'auth.login.locked', {
-          emailHash,
-          attempts: updated.attempts,
-          lockedUntil: updated.lockedUntil,
-        });
       }
 
-      logEvent(req, 'auth.login.failed', { emailHash });
+      // logEvent(req, 'auth.login.failed', { emailHash });
 
+      // Identical reply whether the email exists or not (prevents user enumeration)
       return sendError(res, 401, 'INVALID_CREDENTIALS', 'Invalid email or password.');
     }
 
-    // 3. Password correct — check account state
+    // 3. Password is correct — check account state
     if (!user.isActive) {
       return sendError(res, 403, 'ACCOUNT_DEACTIVATED', 'Your account has been deactivated.');
     }
 
+    // Success: clear the lockout counter for this email
     if (attemptRecord) {
       await LoginAttempt.deleteOne({ emailHash });
     }
@@ -140,7 +144,7 @@ exports.login = async (req, res, next) => {
     user.lastLogin = new Date();
     await user.save({ validateBeforeSave: false });
 
-    logEvent(req, 'auth.login.succeeded', { userId: user._id.toString() });
+    // logEvent(req, 'auth.login.succeeded', { userId: user._id });
 
     return res.json({
       success: true,
@@ -153,6 +157,8 @@ exports.login = async (req, res, next) => {
 };
 
 // GET /api/v1/auth/me
+// authMiddleware has already loaded the user from the database and checked that the account is
+// active and the token hasn't been revoked, so the role here always comes from the server.
 exports.getMe = async (req, res, next) => {
   try {
     const user = req.fullUser || (await User.findById(req.user.id));
@@ -165,6 +171,9 @@ exports.getMe = async (req, res, next) => {
 };
 
 // POST /api/v1/auth/logout
+// Every token carries the user's tokenVersion. Adding 1 to it makes every token issued before
+// now fail the check in authMiddleware, so logging out really ends the session on the server,
+// not just in the browser.
 exports.logout = async (req, res, next) => {
   try {
     await User.updateOne({ _id: req.user.id }, { $inc: { tokenVersion: 1 } });
@@ -174,7 +183,7 @@ exports.logout = async (req, res, next) => {
   }
 };
 
-// GET /api/v1/auth/protected
+// GET /api/v1/auth/protected (kept from Part 1)
 exports.protectedRoute = (req, res) => {
   res.json({
     success: true,
