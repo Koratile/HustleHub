@@ -4,6 +4,20 @@ import { describe, expect, it } from 'vitest';
 import { mockApi, renderApp, users } from '../test/testUtils.jsx';
 
 describe('login page', () => {
+  it('lets the user show and hide the password', async () => {
+    const user = userEvent.setup();
+    renderApp('/login');
+
+    const password = await screen.findByLabelText('Password', { exact: true });
+    expect(password).toHaveAttribute('type', 'password');
+
+    await user.click(screen.getByRole('button', { name: 'Show password' }));
+    expect(password).toHaveAttribute('type', 'text');
+
+    await user.click(screen.getByRole('button', { name: 'Hide password' }));
+    expect(password).toHaveAttribute('type', 'password');
+  });
+
   it('asks for both fields without calling the API', async () => {
     const fetchMock = mockApi({});
     const user = userEvent.setup();
@@ -26,7 +40,7 @@ describe('login page', () => {
     renderApp('/login');
 
     await user.type(await screen.findByLabelText('Email'), 'client@example.com');
-    await user.type(screen.getByLabelText('Password'), 'Correct-Horse-9!');
+    await user.type(screen.getByLabelText('Password', { exact: true }), 'Correct-Horse-9!');
     await user.click(screen.getByRole('button', { name: 'Log in' }));
 
     expect(await screen.findByRole('heading', { name: 'Browse gigs' })).toBeInTheDocument();
@@ -42,7 +56,7 @@ describe('login page', () => {
     renderApp('/login');
 
     await user.type(await screen.findByLabelText('Email'), 'client@example.com');
-    await user.type(screen.getByLabelText('Password'), 'wrong-password');
+    await user.type(screen.getByLabelText('Password', { exact: true }), 'wrong-password');
     await user.click(screen.getByRole('button', { name: 'Log in' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Invalid credentials');

@@ -31,13 +31,14 @@ const roleRules = body('role')
 const passwordRules = body('password')
   .exists({ checkFalsy: true }).withMessage('Password is required.').bail()
   .isString().withMessage('Password must be text.').bail()
-  .isLength({ min: 12 })
-    .withMessage('Password must be at least 12 characters long.')
-  .matches(/[a-z]/).withMessage('Password must contain at least one lower-case letter.')
-  .matches(/[A-Z]/).withMessage('Password must contain at least one upper-case letter.')
-  .matches(/[0-9]/).withMessage('Password must contain at least one number.')
-  .matches(/[^A-Za-z0-9]/).withMessage('Password must contain at least one special character.');
-
+  .isLength({ min: 15, max: 64 })
+    .withMessage('Password must be 15-64 characters long.')
+  .custom((value) => {
+    if (Buffer.byteLength(value, 'utf8') > 72) {
+      throw new Error('Password cannot exceed 72 bytes.');
+    }
+    return true;
+  });
 // Login only checks presence — applying the full password policy here would
 // hand an attacker the rules.
 const loginEmailRules = body('email')

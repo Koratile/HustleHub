@@ -2,10 +2,9 @@ import { useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import Alert from '../components/Alert.jsx';
 import FormField from '../components/FormField.jsx';
+import PasswordField from '../components/PasswordField.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 
-// A basic working login so the whole team can sign in while building their pages.
-// Owner: Arlo, who will finish it (full validation and messages).
 export default function LoginPage() {
   const { user, login, notice } = useAuth();
   const navigate = useNavigate();
@@ -25,26 +24,37 @@ export default function LoginPage() {
   const handleSubmit = async (event) => {
     event.preventDefault();
     setError('');
+    
     if (!form.email.trim() || !form.password) {
       setError('Enter your email and password.');
       return;
     }
+    
     setSubmitting(true);
     try {
       await login(form.email.trim(), form.password);
       navigate(destination, { replace: true });
     } catch (err) {
-      setError(err.message);
+      //--DISPLAY SECURITY ERROR MESSAGE--//
+      const message = err.response?.data?.message || err.message || 'Login failed. Please try again.';
+      setError(message);
       setSubmitting(false);
     }
   };
 
   return (
-    <div className="page page-narrow">
-      <h1>Log in</h1>
+    <div className="page page-narrow auth-card">
+      <div className="auth-heading">
+        <span className="auth-kicker">Welcome back</span>
+        <h1>Log in</h1>
+        <p>Access your gigs, bookings and payments securely.</p>
+      </div>
       {location.state?.justRegistered && <Alert type="success">Account created. You can log in now.</Alert>}
       {notice && <Alert type="info">{notice}</Alert>}
-      <Alert>{error}</Alert>
+      
+      {/* This Alert component will now show the lockout message from the server */}
+      {error && <Alert type="error">{error}</Alert>}
+      
       <form onSubmit={handleSubmit} noValidate>
         <FormField
           label="Email"
@@ -54,19 +64,18 @@ export default function LoginPage() {
           value={form.email}
           onChange={handleChange}
         />
-        <FormField
+        <PasswordField
           label="Password"
           name="password"
-          type="password"
           autoComplete="current-password"
           value={form.password}
           onChange={handleChange}
         />
-        <button type="submit" className="btn" disabled={submitting}>
+        <button type="submit" className="btn auth-submit" disabled={submitting}>
           {submitting ? 'Logging in...' : 'Log in'}
         </button>
       </form>
-      <p className="muted">
+      <p className="muted auth-footer">
         No account yet? <Link to="/register">Register</Link>
       </p>
     </div>

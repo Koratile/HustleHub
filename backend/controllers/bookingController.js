@@ -1,6 +1,7 @@
 const Booking = require('../models/bookingModel');
 const Transaction = require('../models/transactionModel');
 const Gig = require('../models/gigModel');
+const { logEvent } = require('../utils/logger');
 
 /**
  * @desc    Create a new booking (client books a gig)
@@ -39,7 +40,7 @@ exports.createBooking = async (req, res, next) => {
     // 4. Price MUST come from the database, not from the request
     const price = gig.price;
 
-    // 5. Create the booking
+    // 5. Create a pending request. A client cannot confirm a booking or create a payment.
     const booking = await Booking.create({
       client: req.user.id,
       freelancer: gig.freelancer,
@@ -48,48 +49,132 @@ exports.createBooking = async (req, res, next) => {
       price,
       notes: notes || '',
       scheduledDate: scheduledDate || new Date(),
-      status: 'confirmed',
+      status: 'pending',
     });
 
-    // 6. Create the transaction (simulated payment)
-    let transaction;
-    try {
-      transaction = await Transaction.create({
-        booking: booking._id,
-        client: req.user.id,
-        freelancer: gig.freelancer,
-        gig: gig._id,
-        amount: price,
-        status: 'completed',
-        paymentMethod: 'simulated',
-        reference: Transaction.generateReference(),
-        processedAt: new Date(),
-      });
-    } catch (error) {
-      // A booking must never exist without its payment record, so undo the booking and let the
-      // error handler send the error.
-      await Booking.deleteOne({ _id: booking._id });
-      throw error;
-    }
-
-    // 7. Populate and return
+    // 6. Populate and return. The transaction is deliberately absent until acceptance.
     await booking.populate('gig', 'title category');
     await booking.populate('freelancer', 'username email');
 
+    logEvent(req, 'booking.created', {
+      bookingId: booking._id.toString(),
+      gigId: gig._id.toString(),
+      freelancerId: gig.freelancer.toString(),
+      status: booking.status,
+      amount: price,
+    });
+
     res.status(201).json({
       success: true,
-      message: 'Booking created successfully',
-      data: {
-        booking,
-        transaction: {
-          _id: transaction._id,
-          reference: transaction.reference,
-          amount: transaction.amount,
-          currency: transaction.currency,
-          status: transaction.status,
-          processedAt: transaction.processedAt,
-        },
-      },
+      message: 'Booking request submitted. The freelancer must accept or reject it.',
+      data: { booking },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+function sendDecisionError(res, status, message) {
+  return res.status(status).json({ success: false, message });
+}
+
+async function findPendingBookingForFreelancer(req, res) {
+  if (req.user.role !== 'freelancer') {
+    sendDecisionError(res, 403, 'Only the freelancer assigned to this gig can decide the booking.');
+    return null;
+  }
+
+  const booking = await Booking.findById(req.params.id);
+  if (!booking) {
+    sendDecisionError(res, 404, 'Booking not found');
+    return null;
+  }
+
+  if (booking.freelancer.toString() !== req.user.id) {
+    sendDecisionError(res, 403, 'You can only decide bookings for your own gigs.');
+    return null;
+  }
+
+  if (booking.status !== 'pending') {
+    sendDecisionError(res, 409, `This booking has already been ${booking.status}.`);
+    return null;
+  }
+
+  return booking;
+}
+
+/**
+ * @desc    Accept a pending booking and create its simulated payment record
+ * @route   PATCH /api/v1/bookings/:id/accept
+ * @access  Private (Freelancer who owns the booked gig only)
+ */
+exports.acceptBooking = async (req, res, next) => {
+  let transaction;
+  try {
+    const booking = await findPendingBookingForFreelancer(req, res);
+    if (!booking) return;
+
+    transaction = await Transaction.create({
+      booking: booking._id,
+      client: booking.client,
+      freelancer: booking.freelancer,
+      gig: booking.gig,
+      amount: booking.price,
+      status: 'completed',
+      paymentMethod: 'simulated',
+      reference: Transaction.generateReference(),
+      processedAt: new Date(),
+    });
+
+    booking.status = 'confirmed';
+    try {
+      await booking.save();
+    } catch (error) {
+      // Keep the booking and payment consistent if saving the new state fails.
+      await Transaction.deleteOne({ _id: transaction._id });
+      throw error;
+    }
+
+    logEvent(req, 'transaction.created', {
+      transactionId: transaction._id.toString(),
+      bookingId: booking._id.toString(),
+      reference: transaction.reference,
+      amount: transaction.amount,
+      status: transaction.status,
+    });
+
+    res.status(200).json({
+      success: true,
+      message: 'Booking accepted and payment recorded.',
+      data: { booking, transaction },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * @desc    Reject a pending booking without creating a transaction
+ * @route   PATCH /api/v1/bookings/:id/reject
+ * @access  Private (Freelancer who owns the booked gig only)
+ */
+exports.rejectBooking = async (req, res, next) => {
+  try {
+    const booking = await findPendingBookingForFreelancer(req, res);
+    if (!booking) return;
+
+    booking.status = 'rejected';
+    await booking.save();
+
+    logEvent(req, 'booking.rejected', {
+      bookingId: booking._id.toString(),
+      gigId: booking.gig.toString(),
+    });
+
+    res.status(200).json({
+      success: true,
+      message: 'Booking rejected.',
+      data: booking,
     });
   } catch (error) {
     next(error);
@@ -191,21 +276,35 @@ exports.cancelBooking = async (req, res, next) => {
       });
     }
 
-    if (booking.status === 'cancelled') {
-      return res.status(400).json({
+    if (!['pending', 'confirmed'].includes(booking.status)) {
+      return res.status(409).json({
         success: false,
-        message: 'Booking is already cancelled',
+        message: `A ${booking.status} booking cannot be cancelled.`,
       });
     }
 
+    const wasConfirmed = booking.status === 'confirmed';
     booking.status = 'cancelled';
     await booking.save();
 
-    // Update linked transaction
-    await Transaction.findOneAndUpdate(
-      { booking: booking._id },
-      { status: 'refunded' }
-    );
+    logEvent(req, 'booking.cancelled', {
+      bookingId: booking._id.toString(),
+      previousStatus: wasConfirmed ? 'confirmed' : 'pending',
+    });
+
+    // Pending bookings have no transaction. Confirmed bookings do, so cancel/refund together.
+    if (wasConfirmed) {
+      const transaction = await Transaction.findOneAndUpdate(
+        { booking: booking._id },
+        { status: 'refunded' }
+      );
+      if (transaction) {
+        logEvent(req, 'transaction.refunded', {
+          transactionId: transaction._id.toString(),
+          bookingId: booking._id.toString(),
+        });
+      }
+    }
 
     res.status(200).json({
       success: true,

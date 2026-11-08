@@ -1,8 +1,8 @@
 {
 	"info": {
 		"_postman_id": "ab38d310-e57a-57cc-883e-d40d27ae11aa",
-		"name": "HustleHub+ Part 2 - Auth and Admin (Arlo)",
-		"description": "Arlo's register, login, logout and admin checks, converted to the shared rules: {{baseUrl}}, tokens from the Setup part (clientToken, freelancerToken, adminToken), new emails every run, and no passwords saved here. testPassword is a throwaway password for test accounts only.\n\nThe admin checks need adminToken, which the Setup part saves when adminEmail and adminPassword are given to Newman with --env-var (or as Postman globals). Without them those requests are skipped.",
+		"name": "HustleHub+ Part 2 & 3 - Auth and Admin (Arlo)",
+		"description": "Arlo's register, login, logout and admin checks, plus Part 3 lockout and HIBP checks.",
 		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
 	},
 	"item": [
@@ -306,7 +306,7 @@
 											"pm.test('The error is about the password, and the password is not echoed back', function () {",
 											"    const body = pm.response.json();",
 											"    pm.expect(body.errors.some(function (e) { return e.field === 'password'; })).to.eql(true);",
-											"    pm.expect(pm.response.text()).to.not.include('weak123');",
+											"    pm.expect(pm.response.text()).to.not.include('weak');",
 											"});"
 										]
 									}
@@ -397,6 +397,56 @@
 							"response": []
 						},
 						{
+							"name": "Register with a breached password (422) - PART 3",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test('Status is 422', function () {",
+											"    pm.response.to.have.status(422);",
+											"});",
+											"pm.test('Returns PASSWORD_BREACHED', function () {",
+											"    pm.expect(pm.response.json().error.code).to.eql('PASSWORD_BREACHED');",
+											"});"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"url": {
+									"raw": "{{baseUrl}}/api/v1/auth/register",
+									"host": [
+										"{{baseUrl}}"
+									],
+									"path": [
+										"api",
+										"v1",
+										"auth",
+										"register"
+									]
+								},
+								"body": {
+									"mode": "raw",
+									"raw": "{\n    \"username\": \"auth_breached_{{runId}}\",\n    \"email\": \"auth.breached.{{runId}}@example.com\",\n    \"password\": \"Password123\",\n    \"role\": \"client\"\n}",
+									"options": {
+										"raw": {
+											"language": "json"
+										}
+									}
+								}
+							},
+							"response": []
+						},
+						{
 							"id": "b47dba6d-dd26-5ec0-825f-ac9724089f70",
 							"name": "Log in with a wrong password (401)",
 							"event": [
@@ -450,6 +500,82 @@
 							"response": []
 						},
 						{
+							"name": "Login lockout after 5 failures (429) - PART 3",
+							"event": [
+								{
+									"listen": "prerequest",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"// Fire 5 failed login attempts to trigger the lockout",
+											"const url = pm.variables.replaceIn('{{baseUrl}}/api/v1/auth/login');",
+											"const email = `lockout.test.${pm.collectionVariables.get('runId')}@example.com`;",
+											"pm.collectionVariables.set('lockoutEmail', email);",
+											"",
+											"for (let i = 0; i < 5; i++) {",
+											"    pm.sendRequest({",
+											"        url: url,",
+											"        method: 'POST',",
+											"        header: { 'Content-Type': 'application/json' },",
+											"        body: {",
+											"            mode: 'raw',",
+											"            raw: JSON.stringify({ email: email, password: 'WrongPassword123!' })",
+											"        }",
+											"    }, function (err, res) {",
+											"        // Ignore the 401s",
+											"    });",
+											"}"
+										]
+									}
+								},
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test('Status is 429', function () {",
+											"    pm.response.to.have.status(429);",
+											"});",
+											"pm.test('Returns LOGIN_LOCKED', function () {",
+											"    pm.expect(pm.response.json().error.code).to.eql('LOGIN_LOCKED');",
+											"});"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"url": {
+									"raw": "{{baseUrl}}/api/v1/auth/login",
+									"host": [
+										"{{baseUrl}}"
+									],
+									"path": [
+										"api",
+										"v1",
+										"auth",
+										"login"
+									]
+								},
+								"body": {
+									"mode": "raw",
+									"raw": "{\n    \"email\": \"{{lockoutEmail}}\",\n    \"password\": \"WrongPassword123!\"\n}",
+									"options": {
+										"raw": {
+											"language": "json"
+										}
+									}
+								}
+							},
+							"response": []
+						},
+						{
 							"id": "1d85aec4-ac38-5387-bd42-b0c87593ce85",
 							"name": "Get my profile without a token (401)",
 							"event": [
@@ -491,7 +617,7 @@
 					]
 				}
 			],
-			"description": "Arlo's register and login: email login, duplicate email and username (409), the password policy, and no admin sign-ups."
+			"description": "Arlo's register and login: email login, duplicate email and username (409), the password policy, and no admin sign-ups. Includes Part 3 lockout and HIBP checks."
 		},
 		{
 			"id": "f31edb58-324a-5fee-8d79-82276a682e7f",
@@ -1058,12 +1184,12 @@
 	"variable": [
 		{
 			"key": "baseUrl",
-			"value": "https://localhost:5000",
+			"value": "https://localhost:8443",
 			"type": "string"
 		},
 		{
 			"key": "testPassword",
-			"value": "TestUser#2026pass",
+			"value": "NewTestPassword#2026!",
 			"type": "string"
 		}
 	]

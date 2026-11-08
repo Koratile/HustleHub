@@ -59,24 +59,13 @@ export default function BookGig() {
   if (confirmation) {
     return (
       <div className="confirmation">
-        <h2>✅ Booking Confirmed!</h2>
+        <h2>Booking Request Sent</h2>
         <p>
-          Your booking for <strong>{confirmation.booking.gigTitle}</strong> is
-          confirmed.
+          Your request for <strong>{confirmation.booking.gigTitle}</strong> is pending.
+          The freelancer must accept or reject it.
         </p>
-        <div className="transaction-details">
-          <p>
-            <strong>Transaction Reference:</strong>{' '}
-            {confirmation.transaction.reference}
-          </p>
-          <p>
-            <strong>Amount:</strong> {confirmation.transaction.currency}{' '}
-            {confirmation.transaction.amount}
-          </p>
-          <p>
-            <strong>Status:</strong> {confirmation.transaction.status}
-          </p>
-        </div>
+        <p><strong>Status:</strong> {confirmation.booking.status}</p>
+        <p>No payment is recorded until the freelancer accepts.</p>
         <button onClick={() => navigate('/bookings')}>
           View My Bookings
         </button>
@@ -124,7 +113,7 @@ export default function BookGig() {
         {error && <div className="error">{error}</div>}
 
         <button type="submit" disabled={submitting}>
-          {submitting ? 'Booking...' : 'Confirm Booking'}
+          {submitting ? 'Submitting...' : 'Request Booking'}
         </button>
       </form>
     </div>

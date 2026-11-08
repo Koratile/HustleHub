@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../api/api';
+import PasswordField from '../components/PasswordField.jsx';
 
 export default function Register() {
   const navigate = useNavigate();
@@ -31,24 +32,36 @@ export default function Register() {
     } catch (err) {
       const data = err.response?.data;
 
-      if (data?.errors && Array.isArray(data.errors)) {
-        // Validation errors from express-validator
+      //---DISPLAY SECURITY ERROR MESSAGE---//--- Handle the PASSWORD_BREACHED error specifically
+      
+      if (data?.error?.code === 'PASSWORD_BREACHED') {
+        setError('This password has appeared in a data breach. Please choose a different one.');
+      } 
+      // Handle standard express-validator errors
+      else if (data?.errors && Array.isArray(data.errors)) {
         const map = {};
         data.errors.forEach((e) => {
           map[e.field] = e.message;
         });
         setFieldErrors(map);
+        setError('Please fix the errors below.');
+      } 
+      // Handle other errors (e.g., duplicate email)
+      else {
+        setError(data?.message || 'Registration failed. Please try again.');
       }
-
-      setError(data?.message || 'Registration failed. Please try again.');
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="auth-page">
-      <h1>Register for HustleHub+</h1>
+    <div className="auth-page auth-card">
+      <div className="auth-heading">
+        <span className="auth-kicker">Join the marketplace</span>
+        <h1>Create your account</h1>
+        <p>Choose how you want to use HustleHub+ and get started.</p>
+      </div>
 
       <form onSubmit={handleSubmit} noValidate>
         <div className="form-group">
@@ -79,20 +92,16 @@ export default function Register() {
           {fieldErrors.email && <span className="field-error">{fieldErrors.email}</span>}
         </div>
 
-        <div className="form-group">
-          <label htmlFor="password">Password</label>
-          <input
-            id="password"
-            name="password"
-            type="password"
-            value={form.password}
-            onChange={handleChange}
-            autoComplete="new-password"
-            required
-          />
-          {fieldErrors.password && <span className="field-error">{fieldErrors.password}</span>}
-          <small>Must be 12+ characters with uppercase, lowercase, number and special character.</small>
-        </div>
+        <PasswordField
+          id="password"
+          name="password"
+          value={form.password}
+          onChange={handleChange}
+          autoComplete="new-password"
+          required
+          error={fieldErrors.password}
+          hint="Use 12+ characters with uppercase, lowercase, a number and a special character."
+        />
 
         <div className="form-group">
           <label htmlFor="role">I am a</label>
@@ -104,12 +113,12 @@ export default function Register() {
 
         {error && <div className="error" role="alert">{error}</div>}
 
-        <button type="submit" disabled={loading}>
+        <button type="submit" className="btn auth-submit" disabled={loading}>
           {loading ? 'Creating account...' : 'Register'}
         </button>
       </form>
 
-      <p>
+      <p className="muted auth-footer">
         Already have an account? <Link to="/login">Log in</Link>
       </p>
     </div>
