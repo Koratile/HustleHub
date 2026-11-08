@@ -58,7 +58,7 @@ exports.register = async (req, res, next) => {
     });
 
     logEvent(req, 'auth.register.succeeded', {   // ← Task 1: new log
-      userId: user._id.toString(),
+      userId: String(user._id),
       role: user.role,
     });
 
@@ -118,8 +118,7 @@ exports.login = async (req, res, next) => {
         });
       }
 
-      logEvent(req, 'auth.login.failed', { emailHash });   // ← Task 1: uncommented
-
+      logEvent(req, 'auth.login.failed', { emailHash });  
       return sendError(res, 401, 'INVALID_CREDENTIALS', 'Invalid email or password.');
     }
 
@@ -134,8 +133,7 @@ exports.login = async (req, res, next) => {
     user.lastLogin = new Date();
     await user.save({ validateBeforeSave: false });
 
-    logEvent(req, 'auth.login.succeeded', { userId: user._id.toString() });   // ← Task 1: uncommented
-
+    logEvent(req, 'auth.login.succeeded', { userId: String(user._id) });   
     return res.json({
       success: true,
       message: 'Logged in.',
