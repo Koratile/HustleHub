@@ -46,6 +46,7 @@ const safeUser = { id: 'u1', username: 'thandi', email: 'thandi@example.com', ro
 
 function userDocument(overrides = {}) {
   return {
+    _id: 'u1',                   
     password: 'stored-hash',
     isActive: true,
     save: jest.fn(async () => {}),
