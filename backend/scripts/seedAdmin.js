@@ -4,10 +4,8 @@ const User = require('../models/userModel');
 const { hashPassword } = require('../utils/password');
 const { logger, hashEmail } = require('../utils/logger');
 
-
 // Create the default admin account if it doesn't exist.
 // Idempotent — safe to run on every server startup.
- 
 async function seedAdmin() {
   const ADMIN_USERNAME = process.env.ADMIN_USERNAME || 'admin';
   const ADMIN_EMAIL = process.env.ADMIN_EMAIL || 'admin@hustlehub.local';
@@ -42,11 +40,14 @@ async function seedAdmin() {
       isActive: true,
     });
 
-    logger.info({
-      event: 'admin.seed.created',
-      userId: admin._id.toString(),
-      emailHash: hashEmail(ADMIN_EMAIL),
-    }, 'Admin account created.');
+    logger.info(
+      {
+        event: 'admin.seed.created',
+        userId: admin._id.toString(),
+        emailHash: hashEmail(ADMIN_EMAIL),
+      },
+      'Admin account created.'
+    );
     return admin;
   } catch (error) {
     logger.error({ event: 'admin.seed.failed', err: error }, 'Failed to seed admin.');

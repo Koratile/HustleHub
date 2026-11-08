@@ -70,6 +70,11 @@ transactionSchema.index({ client: 1, createdAt: -1 });
 transactionSchema.index({ status: 1 });
 transactionSchema.index({ processedAt: -1 });
 
+// Covers the income-summary query: filter by freelancer + status, sort by createdAt.
+// Without this, Mongo fetches every transaction for the freelancer and discards
+// non-completed ones in memory.
+transactionSchema.index({ freelancer: 1, status: 1, createdAt: -1 });
+
 /**
  * Generate a unique transaction reference
  * Format: TXN-<timestamp>-<random>
