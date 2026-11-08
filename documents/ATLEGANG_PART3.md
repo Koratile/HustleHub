@@ -137,6 +137,15 @@ Capture the following evidence after the Docker engine and Axiom account are ava
 6. The Axiom monitor configured for 10 failed logins in five minutes.
 7. MongoDB evidence showing a pending booking, then the same booking confirmed with one transaction only after freelancer acceptance.
 
+### Captured Docker and Axiom evidence (8 November 2026)
+
+The following screenshots record the healthy container stack and the configured Axiom monitoring:
+
+1. [Docker Compose services healthy](screenshots/p3-01-docker-compose-healthy.png) shows MongoDB, the backend and the frontend reporting healthy.
+2. [Axiom incoming events](screenshots/p3-02-axiom-incoming-events.png) shows structured `/api/health` events arriving in the `hustlehub-logs` dataset with request IDs.
+3. [Axiom security dashboard](screenshots/p3-03-axiom-security-dashboard.png) shows the HustleHub Security Monitoring dashboard.
+4. [Axiom failed-login monitor](screenshots/p3-04-axiom-failed-login-monitor.png) shows the critical threshold of 10 failed logins within the monitoring window.
+
 ## Security review rows
 
 | Threat | Control and location | Test or evidence | Remaining risk |
