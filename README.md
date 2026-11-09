@@ -2154,8 +2154,11 @@ bcrypt includes native code. Make sure a supported Node.js version is installed 
 
 ## AI Declaration
 
-We declare that this submission represents the collective work and understanding of the group. Each group member is responsible for their respective contributions and for ensuring that the work submitted is accurate, relevant, and aligned with the requirements of the assessment.
-The group has reviewed the final submission and accepts responsibility for the content presented.
+AI tools were used in a limited supporting capacity during the preparation of this submission, including assistance with understanding concepts, reviewing wording and improving documentation structure.
+
+Each group member completed and reviewed their respective implementation work. The group remains responsible for the code, technical decisions, testing evidence and final submission.
+
+AI assistance did not replace the group's own development work or understanding of the application.
 
 ---
 
