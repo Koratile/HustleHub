@@ -69,34 +69,54 @@ jobs:
     runs-on: ubuntu-latest
     needs: [backend, frontend]
     steps:
-      - uses: actions/checkout@v4
-      
-      - name: Set up Docker Compose
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Check Docker Compose
         run: docker compose version
 
-      - name: Create dummy .env for CI
+      - name: Create CI environment file
         run: |
-          echo "JWT_SECRET=ci-test-secret-that-is-long-enough-12345" >> .env
-          echo "ADMIN_EMAIL=admin@test.com" >> .env
-          echo "ADMIN_PASSWORD=TestPassword123!" >> .env
-          echo "MONGODB_URI=mongodb://localhost:27017/test" >> .env
-          echo "PORT=5000" >> .env
-          
+          cp .env.docker.example .env
+          sed -i 's|^JWT_SECRET=.*|JWT_SECRET=ci-test-secret-that-is-long-enough-12345|' .env
+          sed -i 's|^ADMIN_EMAIL=.*|ADMIN_EMAIL=admin@test.com|' .env
+          sed -i 's|^ADMIN_PASSWORD=.*|ADMIN_PASSWORD=TestPassword123!|' .env
+          sed -i 's|^LOG_HASH_SECRET=.*|LOG_HASH_SECRET=ci-log-hash-secret-that-is-long-enough-12345|' .env
+
+      - name: Generate temporary CI certificates
+        run: |
+          mkdir -p backend/config/ssl
+          openssl req -x509 -newkey rsa:2048 -nodes \
+            -keyout backend/config/ssl/key.pem \
+            -out backend/config/ssl/cert.pem \
+            -days 1 \
+            -subj "/CN=localhost"
+
+      - name: Validate Docker Compose
+        run: docker compose config --quiet
+
       - name: Start stack with Docker Compose
-        run: docker compose up -d --build --wait
-        
-      - name: Wait for services to be ready
-        run: sleep 15
+        run: docker compose up -d --build --wait --wait-timeout 240
+
+      - name: Show Docker status and logs on failure
+        if: failure()
+        run: |
+          docker compose ps --all
+          docker compose logs --no-color mongo
+          docker compose logs --no-color backend
+          docker compose logs --no-color frontend
 
       - name: Run Newman Tests
         run: |
           npm install -g newman
-          newman run postman/khumo-bookings.postman_collection.json --insecure
+          newman run postman/HustleHubPlus.postman_collection.json \
+            --env-var "baseUrl=https://localhost:8443" \
+            --insecure
 
       - name: Trivy Scan Backend Image
         uses: aquasecurity/trivy-action@master
         with:
-          image-ref: 'insy7314-2026-insy7314-poe-classroom-staplesarlo-backend'
+          image-ref: 'hustlehub-backend:local'
           format: 'table'
           exit-code: '1'
           ignore-unfixed: true
@@ -105,4 +125,4 @@ jobs:
 
       - name: Stop Docker Compose
         if: always()
-        run: docker compose down
+        run: docker compose down --volumes
