@@ -4,6 +4,11 @@ services:
   mongo:
     image: mongo:8.0
     restart: unless-stopped
+    # MongoDB 8's bundled TCMalloc is incompatible with Linux 6.19 and newer, which GitHub's runners
+    # now use, so mongod refuses to start there (MongoDB SERVER-121912). Letting glibc keep rseq makes
+    # TCMalloc fall back to per-thread caches, and mongod starts on old and new kernels alike.
+    environment:
+      GLIBC_TUNABLES: glibc.pthread.rseq=1
     volumes:
       - mongo-data:/data/db
     healthcheck:

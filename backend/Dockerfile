@@ -7,8 +7,12 @@ WORKDIR /app
 RUN apk upgrade --no-cache
 
 COPY --chown=node:node package.json package-lock.json ./
+# Install the production packages, then delete npm and npx. The API only needs node at run time,
+# and the npm bundled with the base image carries high-severity advisories that Trivy reports.
 RUN npm ci --omit=dev \
-    && npm cache clean --force
+    && npm cache clean --force \
+    && rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack \
+       /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack
 
 COPY --chown=node:node . .
 
