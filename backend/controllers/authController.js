@@ -4,7 +4,7 @@ const LoginAttempt = require('../models/loginAttemptModel');
 const { hashPassword, verifyPassword } = require('../utils/password');
 const { generateToken } = require('../utils/token');
 const { isPasswordBreached } = require('../utils/pwnedApi');
-const { logEvent } = require('../utils/logger');   // ← Task 1: import
+const { logEvent } = require('../utils/logger');   
 
 const DUMMY_PASSWORD_HASH = '$2b$12$RvDosu/Smb225xGQ0Hd86.S3acF3CVsVjepBxcRW3zAYfLWZLyuGy';
 
@@ -100,7 +100,7 @@ exports.login = async (req, res, next) => {
           $inc: { attempts: 1 },
           $setOnInsert: {
             emailHash,
-            expiresAt: new Date(now + LOCKOUT_MS),   // ← Task 3: set on insert
+            expiresAt: new Date(now + LOCKOUT_MS),   
           },
         },
         { upsert: true, new: true }
