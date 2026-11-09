@@ -2,9 +2,22 @@
 
 > **Part 3 video demonstration:** <https://youtu.be/6Wg993XNdbE>
 
-HustleHub+ is a secure freelance marketplace built on the MERN stack (MongoDB, Express, React and Node.js) for the Portfolio of Evidence of INSY7314 (Information Systems 3D) and APDS7311 (Application Development Security).
+HustleHub+ is a secure freelance marketplace built on the MERN stack (MongoDB, Express, React and Node.js). Freelancers sell services as gigs, clients book them, and a booking is only confirmed, and its payment recorded, once the freelancer accepts it. It is the Portfolio of Evidence for INSY7314 (Information Systems 3D) and APDS7311 (Application Development Security).
 
-This README covers **Part 3**, the final part of the POE. Part 3 adds a tax estimate and an income dashboard for freelancers, two more security features (a per-account login lockout and a breached-password check), a CI/CD pipeline in GitHub Actions with static analysis, secret scanning and container scanning, Docker containers for the whole stack, structured logging that can be sent to the Axiom cloud logging platform, and a final security review. It also fixes the booking flow from the Part 2 feedback: a freelancer now accepts or rejects every booking, and a client can no longer confirm their own.
+This README covers **Part 3**, the final part of the POE. Each Part 3 requirement and where to find it:
+
+| Requirement | What HustleHub+ has | Section |
+| --- | --- | --- |
+| Tax estimation | A SARS-based tax estimate and an income dashboard for freelancers | [Tax Estimate and Income Dashboard](#tax-estimate-and-income-dashboard) |
+| Two more security features | A per-account login lockout and a breached-password check | [Own Security Features](#own-security-features) |
+| CI/CD pipeline | GitHub Actions running the tests, builds, dependency audits, scans and the Postman collection against the containers, with all four jobs green on run #27 | [CI/CD Pipeline](#cicd-pipeline) |
+| Static code analysis | Semgrep and Gitleaks, with no unresolved high-severity finding or secret | [Static Code Analysis](#static-code-analysis) |
+| Docker | The backend, the frontend and MongoDB in three containers, with nginx serving HTTPS | [Docker](#docker) |
+| Logging and monitoring | Structured Pino logs sent to Axiom, with a dashboard and a failed-login alert | [Logging and Monitoring](#logging-and-monitoring) |
+| Final security review | Injection, XSS, authentication weaknesses and access control first, mapped to the OWASP Top 10 | [Security Review](#security-review) |
+| Evidence | 87 backend and 59 frontend tests, and 95 Postman requests with 202 assertions, all passing, plus the screenshots | [Testing](#testing), [Screenshots](#screenshots) |
+
+Part 3 also fixes the booking flow from the Part 2 feedback: a freelancer now accepts or rejects every booking, and a client can no longer confirm their own ([Responding to the Part 2 Feedback](#responding-to-the-part-2-feedback)).
 
 ---
 
