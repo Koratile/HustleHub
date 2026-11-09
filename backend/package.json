@@ -62,11 +62,16 @@
     "supertest": "^7.0.0"
   },
   "jest": {
-    "setupFiles": ["<rootDir>/tests/setup.js"],
+    "setupFiles": [
+      "<rootDir>/tests/setup.js"
+    ],
     "testEnvironment": "node"
   },
   "engines": {
     "node": ">=20.19.0",
     "npm": ">=8.0.0"
+  },
+  "allowScripts": {
+    "bcrypt@6.0.0": true
   }
 }

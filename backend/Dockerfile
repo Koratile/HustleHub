@@ -3,6 +3,9 @@ FROM node:26-alpine AS production
 ENV NODE_ENV=production
 WORKDIR /app
 
+# Pick up Alpine security fixes released since the base image was built
+RUN apk upgrade --no-cache
+
 COPY --chown=node:node package.json package-lock.json ./
 RUN npm ci --omit=dev \
     && npm cache clean --force
